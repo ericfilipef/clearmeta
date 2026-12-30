@@ -48,7 +48,7 @@ _TECHNICAL = frozenset(
 
 # First match wins: CreatorTool is software, Creator is rights.
 _RULES: tuple[tuple[str, C], ...] = (
-    (r"DigitalSourceType|^Parameters$|^Prompt$", C.SYNTHETIC),
+    (r"(?i:DigitalSourceType|^Parameters$|^Prompt$)", C.SYNTHETIC),
     (r"GPS|Location|^City$|State|Country|Sublocation|Province", C.LOCATION),
     (r"Thumbnail|Preview|^MPImage\d+$", C.PREVIEW),
     (
@@ -77,8 +77,9 @@ _RULES: tuple[tuple[str, C], ...] = (
 # PNG puts header fields and free text keys in one group: only these are header fields.
 _PNG_HEADER = frozenset(
     """
-    AnimationFrames AnimationPlays BackgroundColor BitDepth ColorType Compression Filter
-    ImageHeight ImageWidth Interlace Palette PixelUnits PixelsPerUnitX PixelsPerUnitY ProfileName
+    AnimationFrames AnimationPlays BackgroundColor BitDepth BlueX BlueY ColorType Compression
+    Filter Gamma GreenX GreenY ImageHeight ImageWidth Interlace Palette PixelUnits PixelsPerUnitX
+    PixelsPerUnitY ProfileName RedX RedY SRGBRendering Transparency WhitePointX WhitePointY
     """.split()
 )
 _FFMPEG_NAME = re.compile(r"Lav[fc](\d+(\.\d+)*)?( [A-Za-z0-9_-]+)?")
@@ -105,11 +106,15 @@ _STRUCTURE = {
 
 def _fixed_vocabulary(group: str, tag: str) -> bool:
     """False where anyone can invent a tag name, so the name proves nothing."""
-    if group == "PNG":
-        return tag in _PNG_HEADER
+    if group in ("PNG", "PNGText"):
+        return group == "PNG" and png_header_name(tag)
     if group.startswith("XMP"):
         return group in ("XMP-tiff", "XMP-exif")
     return group != "Keys" and not group.startswith(("Format", "Chapter"))
+
+
+def png_header_name(tag: str) -> bool:
+    return tag in _PNG_HEADER
 
 
 def classify(name: str, value: str) -> C:
@@ -120,6 +125,12 @@ def classify(name: str, value: str) -> C:
         return C.SYNTHETIC
     if group == "Structure":
         return _STRUCTURE.get(tag, C.UNKNOWN)
+    if group == "PNG" and png_header_name(tag):
+        return C.TECHNICAL
+    if re.fullmatch(r"Track[0-9]+", group) and tag in (
+        "DisplayHeight", "DisplayWidth", "PlaybackFrameRate", "TimecodeTrack",
+    ):  # fmt: skip
+        return C.TECHNICAL
     if group.startswith(("XMP-hdrgm", "XMP-HDRGainMap")):
         return C.TECHNICAL  # rendering parameters; their presence blocks the clean
     if tag == "Text" and group.startswith("Track"):

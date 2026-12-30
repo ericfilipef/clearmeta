@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from clearmeta import tools
+from clearmeta import report, tools
 from clearmeta.analysis import Analysis
 from clearmeta.backends import exiftool, ffmpeg
 from clearmeta.model import PROTECTED, Check, Tag
@@ -14,6 +14,14 @@ from clearmeta.model import PrivacyClass as C
 from clearmeta.profiles import Profile
 
 VIDEO = ("mp4", "m4v", "mov", "mkv", "webm", "avi")
+_READ_ERRORS = (
+    tools.ToolError,
+    ffmpeg.Failed,
+    exiftool.CorruptInput,
+    OSError,
+    KeyError,
+    ValueError,
+)
 # Technical tags that describe the file layout, not the picture.
 _VOLATILE = frozenset(
     """
@@ -40,22 +48,36 @@ def _digest(value: bytes) -> str:
 def _compare(name: str, read: Callable[[Path], bytes], before: Path, after: Path) -> Check:
     try:
         first, second = read(before), read(after)
-    except (tools.ToolError, ffmpeg.Failed, exiftool.CorruptInput, OSError, KeyError, ValueError):
+    except _READ_ERRORS:
         return Check(name, False)
+    return _compare_bytes(name, first, second)
+
+
+def _compare_bytes(name: str, first: bytes, second: bytes) -> Check:
     if not first:
         return Check(name, False)  # nothing to compare proves nothing
     return Check(name, first == second, _digest(first), _digest(second))
 
 
-def _image_hash(path: Path) -> bytes:
-    args = ["-s3", "-api", "ImageHashType=SHA256", "-ImageDataHash", str(path.resolve())]
-    return exiftool.run(args, size=path.stat().st_size).stdout.strip()
+def _image_checks(before: Path, after: Path) -> list[Check]:
+    try:
+        old_hash, old_icc = exiftool.image_evidence(before)
+        new_hash, new_icc = exiftool.image_evidence(after)
+    except _READ_ERRORS:
+        return [Check("payload_hash", False), Check("color_profile", False)]
+    return [
+        _compare_bytes("payload_hash", old_hash, new_hash),
+        _compare_bytes("color_profile", b"icc:" + old_icc, b"icc:" + new_icc),
+    ]
 
 
 def _icc(path: Path) -> bytes:
     args = ["-b", "-icc_profile", str(path.resolve())]
+    done = exiftool.run(args, size=path.stat().st_size)
+    if done.returncode:
+        raise exiftool.CorruptInput("ExifTool could not verify the color profile.")
     # A marker keeps "no profile on either side" from looking like a check that did not run.
-    return b"icc:" + exiftool.run(args, size=path.stat().st_size).stdout
+    return b"icc:" + done.stdout
 
 
 def _streams(format_: str) -> Callable[[Path], bytes]:
@@ -67,7 +89,9 @@ def _streams(format_: str) -> Callable[[Path], bytes]:
             # The muxer may change the case of a tag name.
             stream_tags = {k.lower(): v for k, v in stream.get("tags", {}).items()}
             properties["language"] = stream_tags.get("language", "und")
-            properties["filename"] = stream_tags.get("filename")
+            # A Matroska audio or video stream can carry a free-form filename tag.
+            if format_ not in ("mkv", "webm") or stream.get("codec_type") not in ("audio", "video"):
+                properties["filename"] = stream_tags.get("filename")
             properties["mimetype"] = stream_tags.get("mimetype")
             properties["alpha_mode"] = stream_tags.get("alpha_mode")
             properties["stereo_mode"] = stream_tags.get("stereo_mode")
@@ -85,11 +109,11 @@ def _chapters(format_: str) -> Callable[[Path], bytes]:
     return read
 
 
-def _missing(before: list[Tag], after: list[Tag]) -> list[str]:
+def _missing(before: list[Tag], after: list[Tag], format_: str) -> list[str]:
     difference = Counter((t.name, t.value) for t in before) - Counter(
         (t.name, t.value) for t in after
     )
-    return sorted({name for name, _ in difference})
+    return sorted({report.display_name(name, format_=format_) for name, _ in difference})
 
 
 def _must_survive(tag: Tag, format_: str) -> bool:
@@ -100,7 +124,7 @@ def _must_survive(tag: Tag, format_: str) -> bool:
         # Video properties are compared through FFprobe.
         return format_ not in VIDEO and name not in _VOLATILE and not tag.name.startswith("MP")
     # For Matroska the FFprobe tags cover these; a remux renames ExifTool's view.
-    return not tag.name.startswith("Matroska:")
+    return tag.privacy == C.SYNTHETIC or not tag.name.startswith("Matroska:")
 
 
 def dropped(source: Analysis, result: Analysis, profile: Profile) -> list[str]:
@@ -110,7 +134,7 @@ def dropped(source: Analysis, result: Analysis, profile: Profile) -> list[str]:
         for t in source.tags
         if t.privacy not in profile.remove | PROTECTED and _must_survive(t, source.format)
     ]
-    return _missing(kept, result.tags)
+    return _missing(kept, result.tags, source.format)
 
 
 def media(
@@ -133,14 +157,26 @@ def media(
     else:
         # ImageDataHash has nothing for GIF and only sees the first frame of an APNG.
         frames = demuxed in ("gif", "apng")
-        if not frames:
-            checks.append(_compare("payload_hash", _image_hash, before, after))
-        checks.append(_compare("color_profile", _icc, before, after))
+        if frames:
+            checks.append(_compare("color_profile", _icc, before, after))
+        else:
+            checks.extend(_image_checks(before, after))
+        if source.animated != result.animated:
+            checks.append(Check("properties", False))
         deep = deep or frames or format_ == "png"
     if deep:
         checks.append(_compare("decoded", lambda p: ffmpeg.decoded(p, demuxed), before, after))
     kept = [t for t in source.tags if t.privacy not in profile.remove and _must_survive(t, format_)]
     # Losing a title is reported as a warning; losing rights or a synthetic label is a failure.
-    lost = _missing([t for t in kept if t.privacy in PROTECTED], result.tags)
+    lost = _missing([t for t in kept if t.privacy in PROTECTED], result.tags, format_)
+    if format_ not in VIDEO:
+        new_orientation = [
+            tag
+            for tag in result.tags
+            if tag.privacy == C.TECHNICAL
+            and tag.name.endswith(":Orientation")
+            and tag.value != "Horizontal (normal)"
+        ]
+        lost = sorted(set(lost) | set(_missing(new_orientation, source.tags, format_)))
     checks.append(Check("preserved_metadata", not lost, after=", ".join(lost) or None))
     return checks

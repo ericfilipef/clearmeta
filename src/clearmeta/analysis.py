@@ -25,7 +25,7 @@ class Analysis:
 
 
 def analyse(path: Path, format_: str) -> Analysis:
-    metadata = exiftool.read(path)
+    metadata = exiftool.read(path, png=format_ == "png")
     layout = structure.scan(path, format_)
     raw = [*metadata.tags, *((name, "") for name in layout.unknown)]
     if format_ in _PROBED:

@@ -74,21 +74,44 @@ def _emit(document: object) -> None:
 
 def _is_report(path: Path) -> bool:
     try:
-        return b'"clearmeta_version"' in path.read_bytes()[:4096]
-    except OSError:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError):
         return False
+    return (
+        isinstance(document, dict)
+        and document.get("schema_version") == report.SCHEMA_VERSION
+        and isinstance(document.get("clearmeta_version"), str)
+        and document.get("command") == "clean"
+        and isinstance(document.get("files"), list)
+        and isinstance(document.get("summary"), dict)
+    )
 
 
-def _write_report(path: Path, document: object, sources: list[Path]) -> None:
-    if path.exists() and any(s.exists() and path.samefile(s) for s in sources):
-        raise core.UsageError("The report would overwrite an input.")
+def _report_destination(path: Path, overwrite: bool) -> None:
+    if not os.path.lexists(path):
+        return
+    if not overwrite:
+        raise core.UsageError(f"The report already exists: {path}. Use --overwrite.")
+    if core.is_link(path) or not _is_report(path):
+        raise core.UsageError(f"Not a ClearMeta report, not overwriting: {path}")
+
+
+def _write_report(
+    path: Path, document: object, media_paths: list[Path], *, overwrite: bool
+) -> None:
     # A new file renamed over the old one never writes through a hard link.
     temporary = path.parent / f".clearmeta-{secrets.token_hex(8)}.json"
     try:
         temporary.write_text(
             json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
-        os.replace(temporary, path)
+        if path.exists() and any(media.exists() and path.samefile(media) for media in media_paths):
+            raise core.UsageError("The report and media need different paths.")
+        _report_destination(path, overwrite)
+        try:
+            core.publish(temporary, path, overwrite=overwrite)
+        except FileExistsError as error:
+            raise core.UsageError(f"The report already exists: {path}.") from error
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -109,9 +132,10 @@ def _print_file(result: FileResult, show_values: bool, verbose: bool) -> None:
         for tag in tags:
             if label == "keep" and tag.privacy == "technical" and not verbose:
                 continue
-            value = report.display_value(tag, show_values)
+            value = report.display_value(tag, show_values, format_=result.format)
             shown = "(hidden)" if value is None else value
-            print(_printable(f"  {label:9} {tag.privacy:11} {tag.name}: {shown}"))
+            name = report.display_name(tag.name, show_values, format_=result.format)
+            print(_printable(f"  {label:9} {tag.privacy:11} {name}: {shown}"))
     for check in result.checks:
         if not check.passed:
             print(f"  failed check: {check.name}", file=sys.stderr)
@@ -139,11 +163,8 @@ _QUIET = (Status.FAILED, Status.UNSUPPORTED, Status.BLOCKED, Status.PARTIAL)
 def _clean(args: argparse.Namespace) -> int:
     if args.jobs < 1:
         raise core.UsageError("--jobs must be 1 or more.")
-    if args.report and args.report.exists():
-        if not args.overwrite:
-            raise core.UsageError(f"The report already exists: {args.report}. Use --overwrite.")
-        if not _is_report(args.report):
-            raise core.UsageError(f"Not a ClearMeta report, not overwriting: {args.report}")
+    if args.report:
+        _report_destination(args.report, args.overwrite)
     profile = profiles.load(args.profile)
     options = core.Options(profile, args.dry_run, args.overwrite, args.deep, args.allow_hdr_change)
 
@@ -153,11 +174,12 @@ def _clean(args: argparse.Namespace) -> int:
 
     results = core.clean(
         args.paths, args.output, options,
-        recursive=args.recursive, jobs=args.jobs, progress=progress,
+        recursive=args.recursive, jobs=args.jobs, progress=progress, report_path=args.report,
     )  # fmt: skip
     document = report.build("clean", results, profile=profile.name, dry_run=args.dry_run)
     if args.report:
-        _write_report(args.report, document, [Path(r.source) for r in results])
+        media_paths = [Path(name) for r in results for name in (r.source, r.output) if name]
+        _write_report(args.report, document, media_paths, overwrite=args.overwrite)
     if args.json:
         _emit(document)
     else:

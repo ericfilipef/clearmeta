@@ -94,9 +94,9 @@ def _write_copy(args: list[str], source: Path, target: Path) -> None:
         size=source.stat().st_size,
     )
     if done.returncode or not target.is_file():
-        lines = done.stderr.decode("utf-8", "replace").strip().splitlines()
-        errors = [line.split(" - ")[0] for line in lines if line.startswith("Error")]
-        raise exiftool.CorruptInput(errors[0] if errors else "ExifTool could not write this file.")
+        raise exiftool.CorruptInput(
+            "ExifTool could not write the cleaned copy. Check the file and output directory."
+        )
 
 
 def _writable(name: str) -> bool:

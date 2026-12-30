@@ -15,6 +15,19 @@ All notable changes are recorded here. The project follows [Semantic Versioning]
 - Agent skill and Claude Code plugin manifest.
 - Detection and removal of data appended to JPEG, unknown JPEG segments, unknown MP4/MOV/HEIC/AVIF boxes and private AVI chunks.
 
+### Fixed
+
+- Redact file-defined metadata keys in reports and terminal output by default.
+- Treat PNG chromaticity and transparency, MOV timecode references, and Matroska display dimensions as technical metadata.
+- Allow removal of free-form filename tags on Matroska audio and video streams while verifying attachment filenames.
+- Prevent reports from colliding with media output and verify that a source has remained stable before publishing.
+- Redact external tool diagnostics and free-text technical fields, and reject incomplete tool reads.
+- Protect synthetic labels across metadata key casing, flag data tracks, and verify PNG color settings, animation state, and orientation changes.
+
+### Changed
+
+- Read an image's payload hash and ICC profile in one ExifTool process during verification.
+
 ### Known limitations
 
 - MP4 and MOV timed metadata tracks and chapter titles are not removed; the file is reported as `partial`.
@@ -22,6 +35,5 @@ All notable changes are recorded here. The project follows [Semantic Versioning]
 - Subtitle tracks, data tracks and attachments are not analysed or removed; the file is reported as `partial`.
 - TIFF has no container scan: data outside its tags is not detected.
 - Unknown boxes nested inside sample tables or item properties, and unreferenced media data, are not detected.
-- Without `--show-values`, values are hidden but tag names taken from the file are not.
 - Data inside video bitstreams (such as encoder SEI messages) is left untouched.
 - Tested only with synthetic files; no camera or phone samples yet.

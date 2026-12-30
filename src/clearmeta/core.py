@@ -121,7 +121,9 @@ def inspect(
     return [inspect_file(path, profile) for path, _ in discover(paths, recursive)]
 
 
-def plan(paths: Sequence[Path], output: Path, recursive: bool) -> list[tuple[Path, Path]]:
+def plan(
+    paths: Sequence[Path], output: Path, recursive: bool, *, report_path: Path | None = None
+) -> list[tuple[Path, Path]]:
     """Pair every input with its destination, refusing ambiguous or destructive plans."""
     if os.path.lexists(output) and (is_link(output) or not output.is_dir()):
         raise UsageError(f"The output must be a real directory: {output}")
@@ -130,8 +132,18 @@ def plan(paths: Sequence[Path], output: Path, recursive: bool) -> list[tuple[Pat
     # normcase does not fold case on macOS, so compare case-insensitively everywhere.
     seen: dict[str, Path] = {}
     inputs = {str(src.resolve()).casefold() for src, _ in jobs}
+    report_key = str(report_path.resolve()).casefold() if report_path is not None else None
+    if report_key in inputs:
+        raise UsageError("The report would overwrite an input.")
     for src, destination in jobs:
         key = str(destination).casefold()
+        if key == report_key or (
+            report_path is not None
+            and destination.exists()
+            and report_path.exists()
+            and destination.samefile(report_path)
+        ):
+            raise UsageError("The report and media output need different paths.")
         if key in seen:
             raise UsageError(f"{seen[key]} and {src} would both write {destination}.")
         seen[key] = src
@@ -143,10 +155,10 @@ def plan(paths: Sequence[Path], output: Path, recursive: bool) -> list[tuple[Pat
 def clean_file(source: Path, destination: Path, root: Path, options: Options) -> FileResult:
     format_ = None
     try:
+        before = source.stat()
         format_ = detect(source)
         if format_ is None:
             return FileResult(str(source), Status.UNSUPPORTED, reason="unsupported_format")
-        before = source.stat()
         found = analyse(source, format_)
         removed, kept = split(found.tags, options.profile)
         result = FileResult(
@@ -160,13 +172,7 @@ def clean_file(source: Path, destination: Path, root: Path, options: Options) ->
             return result
         if options.dry_run:
             return result
-        _write(source, destination, root, found, options, result)
-        after = source.stat()
-        if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
-            if result.output:
-                Path(result.output).unlink(missing_ok=True)
-                result.output = None
-            result.status, result.reason = Status.FAILED, "source_changed"
+        _write(source, destination, root, found, options, result, before)
         return result
     except tools.ToolMissing:
         raise
@@ -181,6 +187,7 @@ def _write(
     found: Analysis,
     options: Options,
     result: FileResult,
+    before: os.stat_result,
 ) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     # A link below the output directory could lead outside it.
@@ -215,11 +222,43 @@ def _write(
         else:
             shutil.copyfile(source, temporary)
             result.status = Status.UNCHANGED
-        # shortcut: exists() then replace() can race with another process; fine for one user.
-        os.replace(temporary, destination)
+        try:
+            after = source.stat()
+        except FileNotFoundError:
+            result.status, result.reason = Status.FAILED, "source_changed"
+            return
+        if not os.path.samestat(before, after) or (
+            before.st_size, before.st_mtime_ns, before.st_ctime_ns
+        ) != (after.st_size, after.st_mtime_ns, after.st_ctime_ns):  # fmt: skip
+            result.status, result.reason = Status.FAILED, "source_changed"
+            return
+        if not destination.parent.resolve().is_relative_to(root) or (
+            os.path.lexists(destination) and is_link(destination)
+        ):
+            result.status, result.reason = Status.FAILED, "unsafe_destination"
+            return
+        if destination.exists() and os.path.samestat(destination.stat(), before):
+            result.status, result.reason = Status.FAILED, "output_exists"
+            return
+        try:
+            publish(temporary, destination, overwrite=options.overwrite)
+        except FileExistsError:
+            result.status, result.reason = Status.FAILED, "output_exists"
+            result.warnings.append("Use --overwrite to replace an earlier output.")
+            return
         result.output = str(destination)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def publish(temporary: Path, destination: Path, *, overwrite: bool) -> None:
+    if overwrite:
+        os.replace(temporary, destination)
+    elif os.name == "nt":
+        os.rename(temporary, destination)
+    else:
+        # POSIX rename replaces an existing name. A hard link publishes without replacing it.
+        os.link(temporary, destination)
 
 
 def clean(
@@ -230,8 +269,9 @@ def clean(
     recursive: bool = False,
     jobs: int = 1,
     progress: Progress | None = None,
+    report_path: Path | None = None,
 ) -> list[FileResult]:
-    planned = plan(paths, output, recursive)
+    planned = plan(paths, output, recursive, report_path=report_path)
     root = output.resolve()
     results: list[FileResult] = []
     with ThreadPoolExecutor(max_workers=jobs) as pool:

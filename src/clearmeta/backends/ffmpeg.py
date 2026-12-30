@@ -1,6 +1,7 @@
 """Everything that talks to FFmpeg and FFprobe."""
 
 import json
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -36,8 +37,7 @@ def _input(path: Path, format_: str) -> list[str]:
 def _run(program: str, args: Sequence[str], size: int) -> bytes:
     done = tools.run(tools.find(program), args, timeout=tools.timeout_for(size))
     if done.returncode:
-        lines = done.stderr.decode("utf-8", "replace").strip().splitlines()
-        raise Failed(f"{program} failed: {lines[-1] if lines else done.returncode}")
+        raise Failed(f"{program} failed with exit code {done.returncode}. Check the media file.")
     return done.stdout
 
 
@@ -69,6 +69,8 @@ def tags(data: dict[str, Any]) -> list[tuple[str, str]]:
             found.append(("Structure:Attachment", ""))
         if stream.get("codec_type") == "subtitle":
             found.append(("Structure:SubtitleTrack", ""))
+        if stream.get("codec_type") == "data" and stream.get("codec_tag_string") != "tmcd":
+            found.append(("Structure:DataTrack", ""))
         if picture or stream.get("disposition", {}).get("attached_pic"):
             found.append(("Structure:AttachedImage", ""))  # it may carry its own EXIF
     for number, chapter in enumerate(data.get("chapters", [])):
@@ -104,16 +106,23 @@ def clean(source: Path, target: Path, format_: str, profile: Profile) -> None:
     _run("ffmpeg", [*args, f"file:{target.resolve()}"], source.stat().st_size)
 
 
+def _media_digest(args: list[str], path: Path) -> bytes:
+    output = _run("ffmpeg", args, path.stat().st_size)
+    if not re.search(rb"(?m)^[ \t]*\d+[ \t]*,", output):
+        raise Failed("FFmpeg produced no packets or decoded frames to verify.")
+    return output
+
+
 def packets(path: Path, format_: str) -> bytes:
     """Hash, timestamps and size of every packet, without decoding."""
-    args = ["-nostdin", "-hide_banner", "-loglevel", "error", *_input(path, format_)]
+    args = ["-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", *_input(path, format_)]
     args += ["-map", "0:v?", "-map", "0:a?", "-map", "0:s?", "-map", "0:d?", "-c", "copy"]
     args += ["-copy_unknown", "-f", "framehash", "-"]
-    return _run("ffmpeg", args, path.stat().st_size)
+    return _media_digest(args, path)
 
 
 def decoded(path: Path, format_: str) -> bytes:
     """Hash and timing of every decoded frame and audio block."""
-    args = ["-nostdin", "-hide_banner", "-loglevel", "error", *_input(path, format_)]
+    args = ["-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", *_input(path, format_)]
     args += ["-map", "0:v?", "-map", "0:a?", "-f", "framemd5", "-"]
-    return _run("ffmpeg", args, path.stat().st_size)
+    return _media_digest(args, path)

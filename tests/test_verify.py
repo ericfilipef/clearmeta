@@ -2,9 +2,11 @@
 
 import shutil
 import struct
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from clearmeta import core, profiles, tools
 from clearmeta.backends import exiftool
@@ -110,11 +112,90 @@ def test_check_that_cannot_run_fails(
     assert not list((tmp_path / "out").iterdir())
 
 
+def test_empty_comparison_is_not_evidence(tmp_path: Path) -> None:
+    check = core.verify._compare("timeline", lambda path: b"", tmp_path / "a", tmp_path / "b")
+    assert not check.passed
+
+
+def test_failed_color_profile_read_is_not_an_absent_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "image.gif"
+    Image.new("RGB", (16, 8), "blue").save(source)
+    run = exiftool.run
+
+    def broken(
+        args: Sequence[str], *, cwd: Path | None = None, size: int = 0, executions: int = 1
+    ) -> tools.Completed:
+        if "-icc_profile" in args:
+            return tools.Completed(1, b"", b"")
+        return run(args, cwd=cwd, size=size, executions=executions)
+
+    monkeypatch.setattr(exiftool, "run", broken)
+    assert "color_profile" in failed_checks(source, source)
+
+
+@pytest.mark.parametrize("with_icc", [True, False])
+def test_image_evidence_matches_separate_reads(
+    fixtures: Path, tmp_path: Path, with_icc: bool
+) -> None:
+    source = tmp_path / "cor-árvore.jpg"
+    shutil.copyfile(fixtures / "photo.jpg", source)
+    if not with_icc:
+        exif("-icc_profile:all=", source)
+    expected_hash = exiftool.run(
+        ["-s3", "-api", "ImageHashType=SHA256", "-ImageDataHash", str(source)]
+    ).stdout.strip()
+    expected_icc = exiftool.run(["-b", "-icc_profile", str(source)]).stdout
+    assert expected_hash and bool(expected_icc) is with_icc
+    assert exiftool.image_evidence(source) == (expected_hash, expected_icc)
+
+
+def test_incomplete_image_evidence_prevents_delivery(
+    fixtures: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = exiftool.run
+
+    def truncated(
+        args: Sequence[str], *, cwd: Path | None = None, size: int = 0, executions: int = 1
+    ) -> tools.Completed:
+        if "-execute" in args:
+            boundary = args[args.index("-echo3") + 1].encode("ascii")
+            return tools.Completed(0, b"0" * 64 + b"\n" + boundary + b"\n", b"")
+        return run(args, cwd=cwd, size=size, executions=executions)
+
+    monkeypatch.setattr(exiftool, "run", truncated)
+    result = core.clean([fixtures / "photo.jpg"], tmp_path / "out", core.Options())[0]
+    assert (result.status, result.reason) == (Status.FAILED, "verification_failed")
+    assert {"payload_hash", "color_profile"} <= {c.name for c in result.checks if not c.passed}
+    assert not list((tmp_path / "out").iterdir())
+
+
 def test_different_format_is_rejected(fixtures: Path, tmp_path: Path) -> None:
     copy = tmp_path / "x.jpg"
     shutil.copy(fixtures / "photo.png", copy)
     result = core.verify_pair(fixtures / "photo.jpg", copy, profiles.load("standard"))
     assert result.reason == "format_mismatch"
+
+
+def test_new_orientation_is_a_media_change(tmp_path: Path) -> None:
+    source = tmp_path / "original.jpg"
+    copy = tmp_path / "rotated.jpg"
+    Image.new("RGB", (16, 8), "blue").save(source)
+    shutil.copyfile(source, copy)
+    exif("-Orientation#=6", copy)
+    assert "preserved_metadata" in failed_checks(source, copy)
+
+
+def test_added_animation_is_a_media_change(tmp_path: Path) -> None:
+    source = tmp_path / "still.png"
+    copy = tmp_path / "animated.png"
+    first = Image.new("RGB", (16, 8), "blue")
+    first.save(source)
+    first.save(
+        copy, save_all=True, append_images=[Image.new("RGB", first.size, "red")], duration=100
+    )
+    assert "properties" in failed_checks(source, copy)
 
 
 def test_avi_neutralise_keeps_size_and_timeline(fixtures: Path, tmp_path: Path) -> None:
