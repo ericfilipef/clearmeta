@@ -14,6 +14,11 @@ dependencies = []
 [project.scripts]
 clearmeta = "clearmeta.cli:main"
 
+[project.urls]
+Source = "https://github.com/EricFilipeF/clearmeta"
+Issues = "https://github.com/EricFilipeF/clearmeta/issues"
+Changelog = "https://github.com/EricFilipeF/clearmeta/blob/main/CHANGELOG.md"
+
 [dependency-groups]
 dev = [
     "c2pa-python",
