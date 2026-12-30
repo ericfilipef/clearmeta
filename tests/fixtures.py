@@ -50,6 +50,7 @@ PRESERVED = [
     "-EXIF:Artist=KEEP-ARTIST",
     f"-XMP-iptcExt:DigitalSourceType={AI_SOURCE}",
     "-PNG:Parameters=KEEP-AIPARAMS",
+    "-XMP-dc:Rights=KEEP-RIGHTS",
 ]
 
 
@@ -226,6 +227,16 @@ def videos(out: Path) -> None:
     )  # fmt: skip
     data = (out / "telemetry.mp4").read_bytes()
     (out / "telemetry.mp4").write_bytes(data.replace(b"sbtl", b"meta").replace(b"tx3g", b"gpmd"))
+
+    chapters = out / "raw" / "chapters.txt"
+    chapters.write_text(
+        ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=CANARY-CHAPTER-8a9b\n",
+        encoding="utf-8",
+    )
+    _ffmpeg(
+        out, *src, "-i", chapters, *maps, "-map_chapters", "2", *H264,
+        "-c:a", "aac", out / "chapters.mp4",
+    )  # fmt: skip
 
     subs = out / "raw" / "plain.srt"
     subs.write_text("1\n00:00:00,000 --> 00:00:01,000\nhello\n", encoding="utf-8")

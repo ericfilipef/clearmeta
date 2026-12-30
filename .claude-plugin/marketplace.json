@@ -1,0 +1,11 @@
+{
+  "name": "metalir",
+  "owner": { "name": "Metalir maintainers" },
+  "plugins": [
+    {
+      "name": "metalir",
+      "source": "./",
+      "description": "Skill for removing personal metadata from images and videos with the Metalir CLI."
+    }
+  ]
+}

@@ -19,27 +19,28 @@ _TECHNICAL = frozenset(
     DocTypeReadVersion DocTypeVersion Duration EBMLReadVersion EBMLVersion
     EncodedPixelsDimensions Encoding EncodingProcess ExifByteOrder ExifImageHeight
     ExifImageWidth ExifVersion ExtraSamples FileType FileTypeExtension Filter FlashpixVersion
-    FrameCount FrameRate GIFVersion GenProfileCompatibilityFlags GeneralLevelIDC
-    GeneralProfileIDC GeneralProfileSpace GeneralTierFlag GraphicsMode HEVCConfigurationVersion
-    HandlerClass HandlerType HasColorMap ImageHeight ImageLength ImagePixelDepth
-    ImageSpatialExtent ImageWidth Interlace JFIFVersion LayoutFlags MIMEType MPFVersion
-    MPImageFlags MPImageFormat MPImageLength MPImageStart MPImageType MajorBrand
-    MatrixCoefficients MatrixStructure MaxBitrate MaxDataRate MediaDataOffset MediaDataSize
-    MediaDuration MediaHeaderVersion MediaLanguageCode MediaTimeScale MetaFormat
-    MinSpatialSegmentationIDC MinorVersion MovieHeaderVersion NextTrackID NumChannels NumColors
-    NumImportantColors NumTemporalLayers NumberOfImages OpColor Orientation Palette
-    ParallelismType PhotometricInterpretation PixelAspectRatio PixelUnits PixelsPerMeterX
-    PixelsPerMeterY PixelsPerUnitX PixelsPerUnitY PlanarConfiguration Planes PosterTime
-    Predictor PreferredRate PreferredVolume PreviewDuration PreviewTime PrimaryItemReference
+    FontName FontTable FrameCount FrameRate GIFVersion GenBalance GenFlags GenGraphicsMode
+    GenMediaVersion GenOpColor GenProfileCompatibilityFlags GeneralLevelIDC GeneralProfileIDC
+    GeneralProfileSpace GeneralTierFlag GraphicsMode HEVCConfigurationVersion HandlerClass
+    HandlerType HasColorMap ImageHeight ImageLength ImagePixelDepth ImageSpatialExtent
+    ImageWidth Interlace JFIFVersion LayoutFlags MIMEType MPFVersion MPImageFlags MPImageFormat
+    MPImageLength MPImageStart MPImageType MajorBrand MatrixCoefficients MatrixStructure
+    MaxBitrate MaxDataRate MediaDataOffset MediaDataSize MediaDuration MediaHeaderVersion
+    MediaLanguageCode MediaTimeScale MetaFormat MinSpatialSegmentationIDC MinorVersion
+    MovieHeaderVersion NextTrackID NumChannels NumColors NumImportantColors NumTemporalLayers
+    NumberOfImages OpColor Orientation OtherFormat Palette ParallelismType
+    PhotometricInterpretation PixelAspectRatio PixelUnits PixelsPerMeterX PixelsPerMeterY
+    PixelsPerUnitX PixelsPerUnitY PlanarConfiguration Planes PosterTime Predictor PreferredRate
+    PreferredVolume PreviewDuration PreviewTime PrimaryItemReference
     ProductionApertureDimensions ProfileName PurchaseFileFormat Quality ResolutionUnit Rotation
     RowsPerStrip SampleDuration SampleFormat SampleRate SampleSize SampleTime SamplesPerPixel
     SelectionDuration SelectionTime SourceImageHeight SourceImageWidth StreamCount StreamType
-    StripByteCounts StripOffsets SubfileType TagTrackUID TemporalIDNested TileByteCounts
-    TileLength TileOffsets TileWidth TimeScale TimecodeScale TrackDefault TrackDuration
-    TrackHeaderVersion TrackID TrackLanguage TrackLayer TrackNumber TrackType TrackUID
-    TrackVolume TransferCharacteristics TransparentColor VideoCodec VideoFieldOrder
-    VideoFrameCount VideoFrameRate VideoFullRangeFlag VideoScanType WebP_Flags XResolution
-    YCbCrPositioning YCbCrSubSampling YResolution
+    StripByteCounts StripOffsets SubfileType TagTrackUID TemporalIDNested TextColor TextFace
+    TextFont TextSize TileByteCounts TileLength TileOffsets TileWidth TimeScale TimecodeScale
+    TrackDefault TrackDuration TrackHeaderVersion TrackID TrackLanguage TrackLayer TrackNumber
+    TrackType TrackUID TrackVolume TransferCharacteristics TransparentColor VideoCodec
+    VideoFieldOrder VideoFrameCount VideoFrameRate VideoFullRangeFlag VideoScanType WebP_Flags
+    XResolution YCbCrPositioning YCbCrSubSampling YResolution
     """.split()
 )
 
@@ -49,7 +50,7 @@ _RULES: tuple[tuple[str, C], ...] = (
     (r"GPS|Location|^City$|State|Country|Sublocation|Province", C.LOCATION),
     (r"Thumbnail|Preview|^MPImage\d+$", C.PREVIEW),
     (
-        r"Software|Encoder|CreatorTool|Toolkit|History|MuxingApp|WritingApp|VendorID|CompressorName",
+        r"Software|Encoder|CreatorTool|Toolkit|History|MuxingApp|WritingApp|CompressorName",
         C.SOFTWARE,
     ),
     (r"^Make$|^Model$|Serial|Lens|MakerNote|Firmware|Camera|HostComputer|DeviceName", C.DEVICE),
@@ -83,13 +84,23 @@ def classify(name: str, value: str) -> C:
     if group.startswith(_PROVENANCE_GROUPS):
         return C.SYNTHETIC
     if group == "Structure":
-        return C.TIME if tag == "AVIDate" else C.UNKNOWN
+        return {"AVIDate": C.TIME, "TimedMetadataTrack": C.LOCATION}.get(tag, C.UNKNOWN)
     if group.startswith(("XMP-hdrgm", "XMP-HDRGainMap")):
         return C.TECHNICAL  # rendering parameters; their presence blocks the clean
-    if tag == "HandlerDescription":
+    if tag == "Text" and group.startswith("Track"):
+        return C.DESCRIPTIVE  # a chapter title
+    if tag in ("HandlerDescription", "HandlerName"):
         return C.TECHNICAL if value.strip() in _GENERIC_HANDLERS else C.UNKNOWN
     # FFmpeg always writes its own name into the containers it produces.
     if tag in ("Encoder", "MuxingApp", "WritingApp", "Software") and value.startswith("Lav"):
+        return C.TECHNICAL
+    # Keys as FFprobe names them.
+    if tag in ("Filename", "Mimetype", "Language", "MajorBrand", "CompatibleBrands"):
+        return C.TECHNICAL
+    # Four-character codec vendor codes, part of the sample description.
+    if tag in ("VendorID", "VendorId", "HandlerVendorID"):
+        return C.TECHNICAL
+    if tag == "CompressorName" and value.startswith(("Lav", "H.264", "HEVC", "Apple ProRes")):
         return C.TECHNICAL
     if tag in _TECHNICAL:
         return C.TECHNICAL

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -29,6 +30,26 @@ def build_parser() -> argparse.ArgumentParser:
     inspect.add_argument("paths", nargs="+", type=Path, metavar="PATH")
     inspect.add_argument("-r", "--recursive", action="store_true")
     inspect.add_argument("--show-values", action="store_true", help="print sensitive values")
+
+    clean = commands.add_parser("clean", parents=[common], help="write cleaned copies")
+    clean.add_argument("paths", nargs="+", type=Path, metavar="PATH")
+    clean.add_argument("-r", "--recursive", action="store_true")
+    clean.add_argument("-p", "--profile", default="standard", help="name or .toml file")
+    clean.add_argument("-o", "--output", type=Path, default=Path("metalir-output"), metavar="DIR")
+    clean.add_argument("--dry-run", action="store_true", help="show the plan, write nothing")
+    clean.add_argument("--overwrite", action="store_true", help="replace earlier outputs")
+    clean.add_argument("--report", type=Path, metavar="FILE", help="also write the JSON report")
+    clean.add_argument("--deep", action="store_true", help="also compare decoded frames")
+    clean.add_argument(
+        "--allow-hdr-change", action="store_true", help="clean files even if HDR rendering is lost"
+    )
+    clean.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1), metavar="N")
+
+    check = commands.add_parser("verify", parents=[common], help="compare a file with its copy")
+    check.add_argument("original", type=Path, metavar="ORIGINAL")
+    check.add_argument("cleaned", type=Path, metavar="CLEANED")
+    check.add_argument("-p", "--profile", default="standard", help="name or .toml file")
+    check.add_argument("--deep", action="store_true", help="also compare decoded frames")
 
     listing = commands.add_parser("profiles", parents=[common], help="list what profiles remove")
     listing.add_argument("name", nargs="?", metavar="NAME")
@@ -64,6 +85,11 @@ def _print_file(result: FileResult, show_values: bool, verbose: bool) -> None:
             value = report.display_value(tag, show_values)
             shown = "(hidden)" if value is None else value
             print(f"  {label:9} {tag.privacy:11} {tag.name}: {shown}")
+    for check in result.checks:
+        if not check.passed:
+            print(f"  failed check: {check.name}", file=sys.stderr)
+    if result.output and result.status != Status.FAILED:
+        print(f"  output: {result.output}")
     for warning in result.warnings if verbose or result.status == Status.FAILED else []:
         print(f"  warning: {warning}", file=sys.stderr)
 
@@ -78,6 +104,50 @@ def _inspect(args: argparse.Namespace) -> int:
                 _print_file(result, args.show_values, args.verbose)
     # Inspecting a blocked file is not an error.
     return exit_code(results)
+
+
+_QUIET = (Status.FAILED, Status.UNSUPPORTED, Status.BLOCKED, Status.PARTIAL)
+
+
+def _clean(args: argparse.Namespace) -> int:
+    if args.jobs < 1:
+        raise core.UsageError("--jobs must be 1 or more.")
+    if args.report and args.report.exists() and not args.overwrite:
+        raise core.UsageError(f"The report already exists: {args.report}. Use --overwrite.")
+    profile = profiles.load(args.profile)
+    options = core.Options(profile, args.dry_run, args.overwrite, args.deep, args.allow_hdr_change)
+
+    def progress(result: FileResult, number: int, total: int) -> None:
+        if total > 1 and not (args.quiet or args.json):
+            print(f"[{number}/{total}] {result.status}", file=sys.stderr)
+
+    results = core.clean(
+        args.paths, args.output, options,
+        recursive=args.recursive, jobs=args.jobs, progress=progress,
+    )  # fmt: skip
+    document = report.build("clean", results, profile=profile.name, dry_run=args.dry_run)
+    if args.report:
+        if args.report.resolve() in {Path(r.source).resolve() for r in results}:
+            raise core.UsageError("The report would overwrite an input.")
+        text = json.dumps(document, indent=2, ensure_ascii=False)
+        args.report.write_text(text + "\n", encoding="utf-8")
+    if args.json:
+        _emit(document)
+    else:
+        for result in results:
+            if not args.quiet or result.status in _QUIET:
+                _print_file(result, False, args.verbose)
+    return exit_code(results)
+
+
+def _verify(args: argparse.Namespace) -> int:
+    profile = profiles.load(args.profile)
+    result = core.verify_pair(args.original, args.cleaned, profile, deep=args.deep)
+    if args.json:
+        _emit(report.build("verify", [result], profile=profile.name))
+    elif not args.quiet or result.status != Status.CLEANED:
+        _print_file(result, False, args.verbose)
+    return exit_code([result])
 
 
 def _profiles(args: argparse.Namespace) -> int:
@@ -108,7 +178,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             stream.reconfigure(encoding="utf-8", errors="replace")
     parser = build_parser()
     args = parser.parse_args(argv)
-    handlers = {"inspect": _inspect, "profiles": _profiles, "doctor": _doctor}
+    handlers = {
+        "inspect": _inspect,
+        "clean": _clean,
+        "verify": _verify,
+        "profiles": _profiles,
+        "doctor": _doctor,
+    }
     if args.command is None:
         parser.print_help()
         return USAGE

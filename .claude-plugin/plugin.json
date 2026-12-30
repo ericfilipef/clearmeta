@@ -1,0 +1,6 @@
+{
+  "name": "metalir",
+  "version": "0.1.0",
+  "description": "Skill for removing personal metadata from images and videos with the Metalir CLI.",
+  "license": "Apache-2.0"
+}
