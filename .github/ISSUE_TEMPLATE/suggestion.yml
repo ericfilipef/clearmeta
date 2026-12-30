@@ -1,0 +1,15 @@
+name: Feature suggestion
+description: Describe a workflow ClearMeta could improve.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What workflow are you trying to complete?
+      description: Include formats and operating systems that matter.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What outcome would help?

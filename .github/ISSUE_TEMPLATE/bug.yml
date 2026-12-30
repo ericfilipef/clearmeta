@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a problem using synthetic examples and redacted output.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Keep personal files and sensitive values out of public reports. For security issues, follow SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: ClearMeta version and operating system
+      placeholder: Output of clearmeta --version and your OS version
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Redacted output of clearmeta doctor --json
+      render: json
+  - type: input
+    id: format
+    attributes:
+      label: File format and selected profile
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Steps, expected behavior and actual behavior
+      description: Include commands with synthetic file names and a synthetic fixture if you can.
+    validations:
+      required: true
