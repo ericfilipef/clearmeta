@@ -169,7 +169,7 @@ def gain_map(out: Path) -> None:
 VIDEO_METADATA = [
     "-metadata", "title=CANARY-TITLE-5e6f",
     "-metadata", "comment=CANARY-COMMENT-4d5e",
-    "-metadata", "artist=CANARY-ARTIST-4b5c",
+    "-metadata", "artist=KEEP-ARTIST",
     "-metadata", f"location={GPS_LOCATION}",
     "-metadata", "creation_time=2020-01-02T03:04:05Z",
     "-metadata:s:a:0", "language=por",
@@ -247,7 +247,8 @@ def videos(out: Path) -> None:
     _ffmpeg(
         out, "-f", "lavfi", "-i", "testsrc=s=128x96:d=2", "-f", "lavfi", "-i", "sine=d=2",
         "-c:v", "mpeg4", "-bf", "2", "-c:a", "libmp3lame",
-        "-metadata", "title=CANARY-TITLE-5e6f", "-metadata", "artist=CANARY-ARTIST-4b5c",
+        "-metadata", "title=CANARY-TITLE-5e6f", "-metadata", "artist=KEEP-ARTIST",
+        "-metadata", "comment=CANARY-COMMENT-4d5e",
         "-metadata:s:v:0", "title=CANARY-STRN-6d7e", out / "clip.avi",
     )  # fmt: skip
     _add_idit(out / "clip.avi")

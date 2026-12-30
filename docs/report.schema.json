@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Metalir report, schema version 1",
+  "type": "object",
+  "required": ["schema_version", "metalir_version", "command", "profile", "dry_run", "summary", "files"],
+  "properties": {
+    "schema_version": { "const": "1" },
+    "metalir_version": { "type": "string" },
+    "command": { "enum": ["inspect", "clean", "verify"] },
+    "profile": { "type": "string" },
+    "dry_run": { "type": "boolean" },
+    "summary": {
+      "type": "object",
+      "required": ["total", "cleaned", "unchanged", "partial", "blocked", "unsupported", "failed", "planned"],
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "files": { "type": "array", "items": { "$ref": "#/$defs/file" } }
+  },
+  "$defs": {
+    "file": {
+      "type": "object",
+      "required": ["source", "output", "format", "status", "reason", "removed", "kept", "remaining", "warnings", "verification"],
+      "properties": {
+        "source": { "type": "string" },
+        "output": { "type": ["string", "null"] },
+        "format": { "type": ["string", "null"] },
+        "status": { "enum": ["cleaned", "unchanged", "partial", "blocked", "unsupported", "failed", "planned"] },
+        "reason": { "type": ["string", "null"] },
+        "removed": { "type": "array", "items": { "$ref": "#/$defs/tag" } },
+        "kept": { "type": "array", "items": { "$ref": "#/$defs/tag" } },
+        "remaining": { "type": "array", "items": { "$ref": "#/$defs/tag" } },
+        "warnings": { "type": "array", "items": { "type": "string" } },
+        "verification": {
+          "type": ["object", "null"],
+          "required": ["passed", "checks"],
+          "properties": {
+            "passed": { "type": "boolean" },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name", "passed", "before", "after"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "passed": { "type": "boolean" },
+                  "before": { "type": ["string", "null"] },
+                  "after": { "type": ["string", "null"] }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "tag": {
+      "type": "object",
+      "required": ["tag", "class", "value", "redacted"],
+      "properties": {
+        "tag": { "type": "string" },
+        "class": {
+          "enum": ["location", "device", "personal", "time", "software", "descriptive", "preview", "unknown", "technical", "rights", "synthetic"]
+        },
+        "value": { "type": ["string", "null"] },
+        "redacted": { "type": "boolean" }
+      }
+    }
+  }
+}
