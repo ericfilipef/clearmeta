@@ -42,7 +42,10 @@ def test_every_fixture_tag_has_an_explicit_class(fixtures: Path) -> None:
         tag.name
         for result in core.inspect([fixtures])
         for tag in (*result.removed, *result.kept)
-        if tag.privacy == C.UNKNOWN and not tag.name.startswith("Structure:")
+        if tag.privacy == C.UNKNOWN
+        and not tag.name.startswith("Structure:")
+        # An attachment name is typed by someone.
+        and not tag.name.endswith(":Filename")
     }
     # The fixture handler names are generic, so nothing should be left unclassified.
     assert not unknown

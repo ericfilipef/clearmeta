@@ -65,6 +65,10 @@ def tags(data: dict[str, Any]) -> list[tuple[str, str]]:
         picture = is_attachment and str(stream.get("tags", {}).get("mimetype", "")).startswith(
             "image/"
         )
+        if is_attachment and not picture:
+            found.append(("Structure:Attachment", ""))
+        if stream.get("codec_type") == "subtitle":
+            found.append(("Structure:SubtitleTrack", ""))
         if picture or stream.get("disposition", {}).get("attached_pic"):
             found.append(("Structure:AttachedImage", ""))  # it may carry its own EXIF
     for number, chapter in enumerate(data.get("chapters", [])):
@@ -94,7 +98,7 @@ def clean(source: Path, target: Path, format_: str, profile: Profile) -> None:
         if stream.get("codec_type") == "attachment":
             continue  # copied above with its file name and type
         for key, value in stream.get("tags", {}).items():
-            if key.lower() == "language" or kept(key, str(value)):
+            if key.lower() in ("language", "alpha_mode", "stereo_mode") or kept(key, str(value)):
                 args += [f"-metadata:s:{position}", f"{key}={value}"]
     args += ["-fflags", "+bitexact", "-f", "webm" if format_ == "webm" else "matroska"]
     _run("ffmpeg", [*args, f"file:{target.resolve()}"], source.stat().st_size)

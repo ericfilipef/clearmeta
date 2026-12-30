@@ -32,7 +32,11 @@ def analyse(path: Path, format_: str) -> Analysis:
         raw += ffmpeg.tags(ffmpeg.probe(path, format_))
     elif format_ in _QUICKTIME:
         # Chapter titles live in a text track that ExifTool does not report.
-        raw += [t for t in ffmpeg.tags(ffmpeg.probe(path, format_)) if t[0].startswith("Chapter")]
+        raw += [
+            t
+            for t in ffmpeg.tags(ffmpeg.probe(path, format_))
+            if t[0].startswith(("Chapter", "Structure:"))
+        ]
         # Telemetry tracks cannot be removed and often hold GPS: always say they are there.
         if any(name.endswith(":MetaFormat") for name, _ in metadata.tags):
             raw.append(("Structure:TimedMetadataTrack", ""))

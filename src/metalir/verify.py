@@ -21,7 +21,7 @@ _VOLATILE = frozenset(
     ComponentsConfiguration YCbCrPositioning FlashpixVersion ColorSpace WebP_Flags HandlerType
     HandlerClass HandlerVendorID FileTypeExtension MPFVersion NumberOfImages MPImageFlags
     MPImageFormat MPImageLength MPImageStart MPImageType DependentImage1EntryNumber
-    DependentImage2EntryNumber
+    DependentImage2EntryNumber FileType MIMEType
     """.split()
 )
 _STREAM_PROPERTIES = (
@@ -64,10 +64,13 @@ def _streams(format_: str) -> Callable[[Path], bytes]:
         streams: list[dict[str, Any]] = []
         for stream in data["streams"]:
             properties = {key: stream.get(key) for key in _STREAM_PROPERTIES}
-            stream_tags = stream.get("tags", {})
+            # The muxer may change the case of a tag name.
+            stream_tags = {k.lower(): v for k, v in stream.get("tags", {}).items()}
             properties["language"] = stream_tags.get("language", "und")
             properties["filename"] = stream_tags.get("filename")
             properties["mimetype"] = stream_tags.get("mimetype")
+            properties["alpha_mode"] = stream_tags.get("alpha_mode")
+            properties["stereo_mode"] = stream_tags.get("stereo_mode")
             streams.append(properties)
         return repr(streams).encode()
 
@@ -133,7 +136,7 @@ def media(
         if not frames:
             checks.append(_compare("payload_hash", _image_hash, before, after))
         checks.append(_compare("color_profile", _icc, before, after))
-        deep = deep or frames
+        deep = deep or frames or format_ == "png"
     if deep:
         checks.append(_compare("decoded", lambda p: ffmpeg.decoded(p, demuxed), before, after))
     kept = [t for t in source.tags if t.privacy not in profile.remove and _must_survive(t, format_)]

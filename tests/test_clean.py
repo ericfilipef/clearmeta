@@ -21,6 +21,17 @@ NAMES = [*(f"photo.{ext}" for ext in IMAGES), *VIDEOS]
 DESCRIPTIVE = {"CANARY-TITLE-5e6f", "CANARY-STRN-6d7e"}
 
 
+# Subtitles and an attached font: content that is not analysed, so never "fully clean".
+NOT_ANALYSED = ("movie.mkv", "movie.webm")
+_LEFT = ("Structure:SubtitleTrack", "Structure:Attachment", "Stream3:Filename")
+
+
+def done(name: str, result: FileResult) -> bool:
+    if name not in NOT_ANALYSED:
+        return result.status == Status.CLEANED
+    return result.status == Status.PARTIAL and all(t.name in _LEFT for t in result.remaining)
+
+
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -42,21 +53,21 @@ def describe(result: FileResult) -> str:
 @pytest.mark.parametrize("name", NAMES)
 def test_strict_removes_every_canary(fixtures: Path, tmp_path: Path, name: str) -> None:
     result = run(fixtures / name, tmp_path, "strict")
-    assert result.status == Status.CLEANED, describe(result)
+    assert done(name, result), describe(result)
     assert not canaries_in(Path(result.output or "")), describe(result)
 
 
 @pytest.mark.parametrize("name", NAMES)
 def test_standard_keeps_only_descriptive_text(fixtures: Path, tmp_path: Path, name: str) -> None:
     result = run(fixtures / name, tmp_path)
-    assert result.status == Status.CLEANED, describe(result)
+    assert done(name, result), describe(result)
     assert canaries_in(Path(result.output or "")) <= DESCRIPTIVE, describe(result)
 
 
 @pytest.mark.parametrize("name", NAMES)
 def test_location_removes_only_location(fixtures: Path, tmp_path: Path, name: str) -> None:
     result = run(fixtures / name, tmp_path, "location")
-    assert result.status in (Status.CLEANED, Status.UNCHANGED), describe(result)
+    assert result.status == Status.UNCHANGED or done(name, result), describe(result)
     left = canaries_in(Path(result.output or ""))
     assert not {c for c in left if "CITY" in c or "ISO6709" in c}, describe(result)
 
@@ -74,11 +85,14 @@ def test_second_clean_is_unchanged_and_verify_agrees(
 ) -> None:
     first = run(fixtures / name, tmp_path / "one", "strict")
     again = run(Path(first.output or ""), tmp_path / "two", "strict")
-    assert again.status == Status.UNCHANGED, f"{again.removed} {describe(again)}"
+    if name in NOT_ANALYSED:
+        assert done(name, again), describe(again)
+    else:
+        assert again.status == Status.UNCHANGED, f"{again.removed} {describe(again)}"
     checked = core.verify_pair(
         fixtures / name, Path(first.output or ""), profiles.load("strict"), deep=True
     )
-    assert checked.status == Status.CLEANED, describe(checked)
+    assert done(name, checked), describe(checked)
 
 
 @pytest.mark.parametrize(

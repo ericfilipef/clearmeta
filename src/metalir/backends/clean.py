@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 from metalir.analysis import Analysis, split
-from metalir.backends import avi, exiftool, ffmpeg
+from metalir.backends import avi, bmff, exiftool, ffmpeg
 from metalir.model import PrivacyClass as C
 from metalir.profiles import Profile
 
@@ -31,7 +31,18 @@ def write(source: Path, target: Path, found: Analysis, profile: Profile) -> None
         shutil.copyfile(source, target)
         avi.neutralise(target, profile.remove)
     else:
-        _exiftool(source, target, found, profile)
+        blank = found.format in bmff.FORMATS and C.UNKNOWN in profile.remove
+        if blank and any(t.name == "Structure:BoxTrailer" for t in found.tags):
+            # ExifTool refuses to write a file with trailing bytes: cut them from a copy first.
+            with tempfile.TemporaryDirectory() as staging:
+                copy = Path(staging) / target.name
+                shutil.copyfile(source, copy)
+                bmff.neutralise(copy)
+                _exiftool(copy, target, found, profile)
+        else:
+            _exiftool(source, target, found, profile)
+        if blank:
+            bmff.neutralise(target)
 
 
 def _exiftool(source: Path, target: Path, found: Analysis, profile: Profile) -> None:
@@ -52,6 +63,8 @@ def _exiftool(source: Path, target: Path, found: Analysis, profile: Profile) -> 
         # Some keys cannot be deleted one by one: drop the whole group and write back the rest.
         restore = [f"-{t.name}" for t in kept if t.name.startswith("Keys:")]
         args += ["-Keys:All=", *(["-tagsfromfile", "@", *restore] if restore else [])]
+    if any(t.name == "Structure:JPEGTrailer" for t in removed):
+        args.append("-trailer:all=")  # appended video or data, e.g. a motion photo
     args.append("-XMPToolkit=")
     # TIFF keeps several IFD tags through -all=, so each target is also named.
     args += [

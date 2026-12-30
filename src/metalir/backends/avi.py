@@ -3,6 +3,7 @@
 FFmpeg would rewrite the index and change the packet timeline, so nothing is remuxed.
 """
 
+import re
 import struct
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -25,6 +26,10 @@ _CLASSES = {
     b"IDIT": C.TIME,
     b"ISFT": C.SOFTWARE,
 }
+# Chunks every AVI may carry. Anything else outside `movi` is reported and blanked.
+_STRUCTURAL = frozenset((b"avih", b"strh", b"strf", b"strd", b"indx", b"idx1", b"dmlh", b"vprp"))
+_TRAILER = b"TAIL"
+_FFMPEG_NAME = re.compile(rb"Lav[fc](\d+(\.\d+)*)?")
 _MAX_DEPTH = 8
 _ZEROS = bytes(1 << 16)
 
@@ -39,6 +44,7 @@ class Chunk:
     kind: bytes  # for a LIST, its list type
     size: int
     privacy: C
+    foreign: bool = False  # ExifTool and FFprobe may not report it
 
 
 @dataclass(frozen=True)
@@ -60,6 +66,8 @@ def _walk(
     while position + 8 <= end:
         stream.seek(position)
         kind, size = struct.unpack("<4sI", stream.read(8))
+        if depth == 0 and kind != b"RIFF":
+            break
         if position + 8 + size > end:
             raise Malformed("an AVI chunk is longer than the file")
         if kind in (b"RIFF", b"LIST"):
@@ -67,7 +75,7 @@ def _walk(
                 raise Malformed("an AVI list has an impossible size or nesting")
             list_type = stream.read(4)
             if list_type == b"exif":
-                yield Chunk(position, list_type, size, C.UNKNOWN)
+                yield Chunk(position, list_type, size, C.UNKNOWN, True)
             elif list_type != b"movi":
                 if list_type == b"INFO":
                     yield _List(position, size)
@@ -76,10 +84,27 @@ def _walk(
         elif kind != b"JUNK" and (in_info or kind in _PRIVATE_CHUNKS):
             privacy = _CLASSES.get(kind, C.UNKNOWN)
             # FFmpeg signs every file it writes.
-            if kind == b"ISFT" and stream.read(min(size, 3)) == b"Lav":
+            if kind == b"ISFT" and _FFMPEG_NAME.fullmatch(stream.read(min(size, 64)).rstrip(b"\0")):
                 privacy = C.TECHNICAL
-            yield Chunk(position, kind, size, privacy)
+            yield Chunk(position, kind, size, privacy, not in_info and kind == b"_PMX")
+        elif kind != b"JUNK" and kind not in _STRUCTURAL:
+            yield Chunk(position, kind, size, C.UNKNOWN, True)
         position += 8 + size + (size & 1)
+    if depth == 0 and position < end:
+        stream.seek(position)
+        if stream.read(end - position).strip(b"\0"):
+            yield Chunk(position, _TRAILER, end - position, C.UNKNOWN, True)
+
+
+def has_stream_text(path: Path) -> bool:
+    """`strd` is codec data that cannot be removed; readable text in it must be reported."""
+    with open(path, "rb") as stream:
+        data = stream.read(1 << 20)  # stream headers sit at the start of the file
+    position = data.find(b"strd")
+    if position < 0:
+        return False
+    size = int.from_bytes(data[position + 4 : position + 8], "little")
+    return re.search(rb"[ -~]{6,}", data[position + 8 : position + 8 + size]) is not None
 
 
 def neutralise(path: Path, remove: frozenset[C]) -> int:
@@ -89,7 +114,9 @@ def neutralise(path: Path, remove: frozenset[C]) -> int:
         removed = [c for c in items if isinstance(c, Chunk) and c.privacy in remove]
         lists = [item for item in items if isinstance(item, _List)]
         for chunk in removed:
-            if not any(_within(chunk, info) for info in lists):
+            if chunk.kind == _TRAILER:
+                stream.truncate(chunk.offset)
+            elif not any(_within(chunk, info) for info in lists):
                 _pad(stream, chunk.offset, chunk.size)
         # Readers list any entry inside INFO, even JUNK: move the kept ones up and pad after.
         for info in lists:

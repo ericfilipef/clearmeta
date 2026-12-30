@@ -1,11 +1,11 @@
-"""Walk PNG, WebP, GIF and AVI for data that ExifTool may not report or cannot remove."""
+"""Find data in image and video containers that ExifTool may not report or cannot remove."""
 
 import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO
 
-from metalir.backends import avi
+from metalir.backends import avi, bmff
 
 _PNG_KNOWN = frozenset(
     b"IHDR PLTE IDAT IEND tRNS cHRM gAMA iCCP sBIT sRGB cICP mDCv cLLi bKGD hIST pHYs sPLT "
@@ -29,10 +29,12 @@ class Malformed(Exception):
 
 
 def scan(path: Path, format_: str) -> Structure:
-    walker = {"png": _png, "webp": _webp, "gif": _gif}.get(format_)
+    walker = {"jpeg": _jpeg, "png": _png, "webp": _webp, "gif": _gif}.get(format_)
     result = Structure()
-    if format_ == "avi" and any(chunk.kind == b"IDIT" for chunk in avi.private_chunks(path)):
-        result.unknown.append("Structure:AVIDate")
+    if format_ == "avi":
+        _avi(path, result)
+    elif format_ in bmff.FORMATS:
+        result.unknown += dict.fromkeys(f"Structure:{box.label}" for box in bmff.foreign(path))
     if walker:
         with open(path, "rb") as stream:
             walker(stream, path.stat().st_size, result)
@@ -48,6 +50,70 @@ def _read(stream: BinaryIO, count: int) -> bytes:
 
 def _label(kind: bytes) -> str:
     return kind.decode("latin-1").strip() if kind.isalnum() or kind.isascii() else kind.hex()
+
+
+def _avi(path: Path, result: Structure) -> None:
+    for chunk in avi.private_chunks(path):
+        if chunk.kind == b"IDIT":
+            result.unknown.append("Structure:AVIDate")
+        elif chunk.foreign:
+            result.unknown.append(f"Structure:AVIChunk-{_label(chunk.kind)}")
+    if avi.has_stream_text(path):
+        result.unknown.append("Structure:AVIStreamData")
+
+
+_JPEG_SEGMENTS = {
+    0xE0: (b"JFIF\0", b"JFXX\0"),
+    0xE1: (b"Exif\0", b"http://ns.adobe.com/xap/", b"http://ns.adobe.com/xmp/"),
+    0xE2: (b"ICC_PROFILE\0", b"MPF\0"),
+    0xEB: (b"JP",),
+    0xED: (b"Photoshop 3.0\0",),
+    0xEE: (b"Adobe",),
+}
+
+
+def _jpeg_image(data: bytes, position: int, result: Structure) -> int | None:
+    """The offset after the EOI of the image that starts here; None if it cannot be followed."""
+    position += 2
+    while position + 2 <= len(data) and data[position] == 0xFF:
+        marker = data[position + 1]
+        if marker == 0xFF:
+            position += 1
+            continue
+        position += 2
+        if marker == 0xD9:
+            return position
+        if marker == 0x01 or 0xD0 <= marker <= 0xD8:
+            continue
+        length = int.from_bytes(data[position : position + 2], "big")
+        payload = data[position + 2 : position + length]
+        if 0xE0 <= marker <= 0xEF and not payload.startswith(_JPEG_SEGMENTS.get(marker, ())):
+            result.unknown.append(f"Structure:JPEGSegment-APP{marker - 0xE0}")
+        position += max(length, 2)
+        if marker == 0xDA:  # entropy-coded data runs to the next real marker
+            while (position := data.find(b"\xff", position)) >= 0:
+                following = data[position + 1 : position + 2]
+                if following and following != b"\x00" and not b"\xd0" <= following <= b"\xd7":
+                    break
+                position += 2
+            if position < 0:
+                return None
+    return None
+
+
+def _jpeg(stream: BinaryIO, size: int, result: Structure) -> None:
+    data = stream.read()
+    if not data.startswith(b"\xff\xd8"):
+        return
+    end = _jpeg_image(data, 0, result)
+    # MPF files append more JPEG images; anything else after the last one is a trailer.
+    while end is not None and b"MPF\0" in data[:end] and data.startswith(b"\xff\xd8", end):
+        end = _jpeg_image(data, end, result)
+    if end is None:
+        result.unknown.append("Structure:JPEGUnparsed")
+    elif data[end:].strip(b"\0"):
+        result.unknown.append("Structure:JPEGTrailer")
+    result.unknown[:] = dict.fromkeys(result.unknown)
 
 
 def _png(stream: BinaryIO, size: int, result: Structure) -> None:

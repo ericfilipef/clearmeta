@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import secrets
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -71,9 +72,35 @@ def _emit(document: object) -> None:
     print(json.dumps(document, indent=2, ensure_ascii=False))
 
 
+def _is_report(path: Path) -> bool:
+    try:
+        return b'"metalir_version"' in path.read_bytes()[:4096]
+    except OSError:
+        return False
+
+
+def _write_report(path: Path, document: object, sources: list[Path]) -> None:
+    if path.exists() and any(s.exists() and path.samefile(s) for s in sources):
+        raise core.UsageError("The report would overwrite an input.")
+    # A new file renamed over the old one never writes through a hard link.
+    temporary = path.parent / f".metalir-{secrets.token_hex(8)}.json"
+    try:
+        temporary.write_text(
+            json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _printable(text: str) -> str:
+    """Names and values come from files: keep their control characters off the terminal."""
+    return "".join(c if c.isprintable() else repr(c)[1:-1] for c in text)
+
+
 def _print_file(result: FileResult, show_values: bool, verbose: bool) -> None:
     detail = f" [{result.reason}]" if result.reason else ""
-    print(f"{result.source}: {result.format or 'unknown'}, {result.status}{detail}")
+    print(f"{_printable(result.source)}: {result.format or 'unknown'}, {result.status}{detail}")
     for label, tags in (
         ("remove", result.removed),
         ("keep", result.kept),
@@ -84,14 +111,14 @@ def _print_file(result: FileResult, show_values: bool, verbose: bool) -> None:
                 continue
             value = report.display_value(tag, show_values)
             shown = "(hidden)" if value is None else value
-            print(f"  {label:9} {tag.privacy:11} {tag.name}: {shown}")
+            print(_printable(f"  {label:9} {tag.privacy:11} {tag.name}: {shown}"))
     for check in result.checks:
         if not check.passed:
             print(f"  failed check: {check.name}", file=sys.stderr)
     if result.output and result.status != Status.FAILED:
-        print(f"  output: {result.output}")
+        print(f"  output: {_printable(result.output)}")
     for warning in result.warnings if verbose or result.status == Status.FAILED else []:
-        print(f"  warning: {warning}", file=sys.stderr)
+        print(f"  warning: {_printable(warning)}", file=sys.stderr)
 
 
 def _inspect(args: argparse.Namespace) -> int:
@@ -112,8 +139,11 @@ _QUIET = (Status.FAILED, Status.UNSUPPORTED, Status.BLOCKED, Status.PARTIAL)
 def _clean(args: argparse.Namespace) -> int:
     if args.jobs < 1:
         raise core.UsageError("--jobs must be 1 or more.")
-    if args.report and args.report.exists() and not args.overwrite:
-        raise core.UsageError(f"The report already exists: {args.report}. Use --overwrite.")
+    if args.report and args.report.exists():
+        if not args.overwrite:
+            raise core.UsageError(f"The report already exists: {args.report}. Use --overwrite.")
+        if not _is_report(args.report):
+            raise core.UsageError(f"Not a Metalir report, not overwriting: {args.report}")
     profile = profiles.load(args.profile)
     options = core.Options(profile, args.dry_run, args.overwrite, args.deep, args.allow_hdr_change)
 
@@ -127,10 +157,7 @@ def _clean(args: argparse.Namespace) -> int:
     )  # fmt: skip
     document = report.build("clean", results, profile=profile.name, dry_run=args.dry_run)
     if args.report:
-        if args.report.resolve() in {Path(r.source).resolve() for r in results}:
-            raise core.UsageError("The report would overwrite an input.")
-        text = json.dumps(document, indent=2, ensure_ascii=False)
-        args.report.write_text(text + "\n", encoding="utf-8")
+        _write_report(args.report, document, [Path(r.source) for r in results])
     if args.json:
         _emit(document)
     else:

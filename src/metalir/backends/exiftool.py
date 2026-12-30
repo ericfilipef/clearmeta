@@ -65,9 +65,12 @@ def read(path: Path) -> Metadata:
         if not separator:
             continue
         text = ", ".join(map(str, value)) if isinstance(value, list) else str(value)
-        if tag == "Error":
+        # ExifTool reports its own messages under these groups. Elsewhere the name is a
+        # key someone typed: a PNG text key may be called Error or Warning.
+        message = group == "ExifTool" or group.startswith("Track")
+        if message and tag == "Error":
             raise CorruptInput(_message(text))
-        if tag == "Warning":
+        if message and tag == "Warning":
             warnings.append(_message(text))
         elif group not in _SKIPPED_GROUPS and text != _ZERO_DATE:
             tags.append((key, text))

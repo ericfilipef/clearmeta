@@ -7,7 +7,7 @@ from metalir.model import PrivacyClass as C
 # Describe how the media is encoded or laid out. Nothing here identifies anyone.
 _TECHNICAL = frozenset(
     """
-    AV1ConfigurationVersion AlphaIsUsed AnimationFrames AnimationIterations AnimationPlays
+    AV1ConfigurationVersion AlphaIsUsed AlphaMode AnimationFrames AnimationIterations AnimationPlays
     AttachedFileData AttachedFileMIMEType AttachedFileName AttachedFileUID AudioBitsPerSample
     AudioChannels AudioCodec AudioFormat AudioSampleCount AudioSampleRate AverageBitrate
     AverageFrameRate AvgBytesPerSec BMPVersion BackgroundColor Balance BitDepth BitDepthChroma
@@ -34,13 +34,15 @@ _TECHNICAL = frozenset(
     PreferredVolume PreviewDuration PreviewTime PrimaryItemReference
     ProductionApertureDimensions ProfileName PurchaseFileFormat Quality ResolutionUnit Rotation
     RowsPerStrip SampleDuration SampleFormat SampleRate SampleSize SampleTime SamplesPerPixel
-    SelectionDuration SelectionTime SourceImageHeight SourceImageWidth StreamCount StreamType
+    SelectionDuration SelectionTime SourceImageHeight SourceImageWidth Stereo3DMode StreamCount
+    StreamType
     StripByteCounts StripOffsets SubfileType TagTrackUID TemporalIDNested TextColor TextFace
     TextFont TextSize TileByteCounts TileLength TileOffsets TileWidth TimeScale TimecodeScale
     TrackDefault TrackDuration TrackHeaderVersion TrackID TrackLanguage TrackLayer TrackNumber
     TrackType TrackUID TrackVolume TransferCharacteristics TransparentColor VideoCodec
     VideoFieldOrder VideoFrameCount VideoFrameRate VideoFullRangeFlag VideoScanType WebP_Flags
-    XResolution YCbCrPositioning YCbCrSubSampling YResolution
+    HorizontalScale VP8Version VerticalScale XResolution YCbCrPositioning YCbCrSubSampling
+    YResolution
     """.split()
 )
 
@@ -55,11 +57,16 @@ _RULES: tuple[tuple[str, C], ...] = (
     ),
     (r"^Make$|^Model$|Serial|Lens|MakerNote|Firmware|Camera|HostComputer|DeviceName", C.DEVICE),
     (
-        r"Artist|Creator|Copyright|Rights|Credit|License|Licensor|UsageTerms|WebStatement"
-        r"|^Author$|XPAuthor|By-line",
+        r"^(Artist|AlbumArtist|Creator|Copyright|CopyrightNotice|CopyrightOwnerName|Rights|Credit"
+        r"|License|LicensorName|UsageTerms|WebStatement|Marked|Author|XPAuthor|By-line)"
+        r"(-[a-z]{2,3}(-[A-Z]{2})?)?$",
         C.RIGHTS,
     ),
-    (r"Owner|Contact|Person|Comment|Email|Phone|Face|Region|Path|FileName", C.PERSONAL),
+    (
+        r"Owner|Contact|Person|Comment|Email|Phone|Address|PostalCode|CreatorWork|CreatorCity"
+        r"|Licens[oe]|Face|Region|Path|FileName",
+        C.PERSONAL,
+    ),
     (r"DocumentName|PageName", C.PERSONAL),
     (r"Date|Time", C.TIME),
     (
@@ -67,6 +74,14 @@ _RULES: tuple[tuple[str, C], ...] = (
         C.DESCRIPTIVE,
     ),
 )
+# PNG puts header fields and free text keys in one group: only these are header fields.
+_PNG_HEADER = frozenset(
+    """
+    AnimationFrames AnimationPlays BackgroundColor BitDepth ColorType Compression Filter
+    ImageHeight ImageWidth Interlace Palette PixelUnits PixelsPerUnitX PixelsPerUnitY ProfileName
+    """.split()
+)
+_FFMPEG_NAME = re.compile(r"Lav[fc](\d+(\.\d+)*)?( [A-Za-z0-9_-]+)?")
 _COMPILED = tuple((re.compile(pattern), privacy) for pattern, privacy in _RULES)
 
 # Handler names written by common muxers; anything else may have been typed by someone.
@@ -77,6 +92,26 @@ _GENERIC_HANDLERS = frozenset(
 _PROVENANCE_GROUPS = ("JUMBF", "CBOR", "C2PA", "Jpeg2000")
 
 
+# Content that is not analysed and often holds GPS counts as location: every profile says so.
+_STRUCTURE = {
+    "AVIDate": C.TIME,
+    "Attachment": C.LOCATION,
+    "DataTrack": C.LOCATION,
+    "JPEGTrailer": C.LOCATION,
+    "SubtitleTrack": C.LOCATION,
+    "TimedMetadataTrack": C.LOCATION,
+}
+
+
+def _fixed_vocabulary(group: str, tag: str) -> bool:
+    """False where anyone can invent a tag name, so the name proves nothing."""
+    if group == "PNG":
+        return tag in _PNG_HEADER
+    if group.startswith("XMP"):
+        return group in ("XMP-tiff", "XMP-exif")
+    return group != "Keys" and not group.startswith(("Format", "Chapter"))
+
+
 def classify(name: str, value: str) -> C:
     group, _, tag = name.partition(":")
     if group.startswith("ICC"):
@@ -84,7 +119,7 @@ def classify(name: str, value: str) -> C:
     if group.startswith(_PROVENANCE_GROUPS):
         return C.SYNTHETIC
     if group == "Structure":
-        return {"AVIDate": C.TIME, "TimedMetadataTrack": C.LOCATION}.get(tag, C.UNKNOWN)
+        return _STRUCTURE.get(tag, C.UNKNOWN)
     if group.startswith(("XMP-hdrgm", "XMP-HDRGainMap")):
         return C.TECHNICAL  # rendering parameters; their presence blocks the clean
     if tag == "Text" and group.startswith("Track"):
@@ -92,17 +127,23 @@ def classify(name: str, value: str) -> C:
     if tag in ("HandlerDescription", "HandlerName"):
         return C.TECHNICAL if value.strip() in _GENERIC_HANDLERS else C.UNKNOWN
     # FFmpeg always writes its own name into the containers it produces.
-    if tag in ("Encoder", "MuxingApp", "WritingApp", "Software") and value.startswith("Lav"):
+    if tag in ("Encoder", "MuxingApp", "WritingApp", "Software") and _FFMPEG_NAME.fullmatch(value):
         return C.TECHNICAL
     # Keys as FFprobe names them.
-    if tag in ("Filename", "Mimetype", "Language", "MajorBrand", "CompatibleBrands"):
+    if group.startswith("Stream") and tag in ("Mimetype", "Language", "AlphaMode", "StereoMode"):
+        return C.TECHNICAL
+    if group.startswith("Chapter") and tag == "Language":
+        return C.TECHNICAL
+    if group == "Format" and tag in ("MajorBrand", "CompatibleBrands", "MinorVersion"):
         return C.TECHNICAL
     # Four-character codec vendor codes, part of the sample description.
     if tag in ("VendorID", "VendorId", "HandlerVendorID"):
         return C.TECHNICAL
-    if tag == "CompressorName" and value.startswith(("Lav", "H.264", "HEVC", "Apple ProRes")):
+    if tag == "CompressorName" and (
+        _FFMPEG_NAME.fullmatch(value) or value.startswith(("H.264", "HEVC", "Apple ProRes"))
+    ):
         return C.TECHNICAL
-    if tag in _TECHNICAL:
+    if tag in _TECHNICAL and _fixed_vocabulary(group, tag):
         return C.TECHNICAL
     for pattern, privacy in _COMPILED:
         if pattern.search(tag):
