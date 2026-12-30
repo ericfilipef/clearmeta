@@ -6,12 +6,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from metalir import tools
-from metalir.analysis import Analysis
-from metalir.backends import exiftool, ffmpeg
-from metalir.model import PROTECTED, Check, Tag
-from metalir.model import PrivacyClass as C
-from metalir.profiles import Profile
+from clearmeta import tools
+from clearmeta.analysis import Analysis
+from clearmeta.backends import exiftool, ffmpeg
+from clearmeta.model import PROTECTED, Check, Tag
+from clearmeta.model import PrivacyClass as C
+from clearmeta.profiles import Profile
 
 VIDEO = ("mp4", "m4v", "mov", "mkv", "webm", "avi")
 # Technical tags that describe the file layout, not the picture.

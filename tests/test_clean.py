@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from fixtures import IMAGES, canaries_in
 
-from metalir import core, profiles
-from metalir.model import FileResult, Status
+from clearmeta import core, profiles
+from clearmeta.model import FileResult, Status
 
 pytestmark = pytest.mark.integration
 
@@ -41,7 +41,7 @@ def run(source: Path, output: Path, profile: str = "standard", **options: bool) 
     chosen = core.Options(profiles.load(profile), **options)
     result = core.clean([source], output, chosen)[0]
     assert sha(source) == before, "the source was modified"
-    assert not list(output.glob(".metalir-*")), "a temporary file was left behind"
+    assert not list(output.glob(".clearmeta-*")), "a temporary file was left behind"
     return result
 
 

@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from metalir import tools
+from clearmeta import tools
 
 # 12.24 fixes CVE-2021-22204.
 MIN_VERSION = (12, 24)

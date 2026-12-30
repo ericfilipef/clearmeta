@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from metalir import core
+from clearmeta import core
 
 pytestmark = pytest.mark.integration
 

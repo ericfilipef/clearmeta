@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from metalir import tools
+from clearmeta import tools
 
 PYTHON = Path(sys.executable)
 
@@ -15,7 +15,7 @@ def test_find_returns_absolute_path() -> None:
 
 def test_find_missing_program() -> None:
     with pytest.raises(tools.ToolMissing, match="doctor"):
-        tools.find("metalir-no-such-program")
+        tools.find("clearmeta-no-such-program")
 
 
 def test_find_refuses_program_in_current_directory(

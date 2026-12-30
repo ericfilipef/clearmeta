@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from metalir import core, profiles, tools
-from metalir.backends import exiftool
-from metalir.model import Status
+from clearmeta import core, profiles, tools
+from clearmeta.backends import exiftool
+from clearmeta.model import Status
 
 pytestmark = pytest.mark.integration
 

@@ -8,8 +8,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from metalir import __version__, core, profiles, report, tools
-from metalir.model import FileResult, Status
+from clearmeta import __version__, core, profiles, report, tools
+from clearmeta.model import FileResult, Status
 
 OK, INTERNAL, USAGE, DEPENDENCY, FAILED, BLOCKED, PARTIAL = range(7)
 
@@ -21,10 +21,10 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("-v", "--verbose", action="store_true", help="show tool warnings")
 
     parser = argparse.ArgumentParser(
-        prog="metalir",
+        prog="clearmeta",
         description="Remove personal metadata from images and videos without re-encoding.",
     )
-    parser.add_argument("--version", action="version", version=f"metalir {__version__}")
+    parser.add_argument("--version", action="version", version=f"clearmeta {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
 
     inspect = commands.add_parser("inspect", parents=[common], help="list metadata")
@@ -36,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     clean.add_argument("paths", nargs="+", type=Path, metavar="PATH")
     clean.add_argument("-r", "--recursive", action="store_true")
     clean.add_argument("-p", "--profile", default="standard", help="name or .toml file")
-    clean.add_argument("-o", "--output", type=Path, default=Path("metalir-output"), metavar="DIR")
+    clean.add_argument("-o", "--output", type=Path, default=Path("clearmeta-output"), metavar="DIR")
     clean.add_argument("--dry-run", action="store_true", help="show the plan, write nothing")
     clean.add_argument("--overwrite", action="store_true", help="replace earlier outputs")
     clean.add_argument("--report", type=Path, metavar="FILE", help="also write the JSON report")
@@ -74,7 +74,7 @@ def _emit(document: object) -> None:
 
 def _is_report(path: Path) -> bool:
     try:
-        return b'"metalir_version"' in path.read_bytes()[:4096]
+        return b'"clearmeta_version"' in path.read_bytes()[:4096]
     except OSError:
         return False
 
@@ -83,7 +83,7 @@ def _write_report(path: Path, document: object, sources: list[Path]) -> None:
     if path.exists() and any(s.exists() and path.samefile(s) for s in sources):
         raise core.UsageError("The report would overwrite an input.")
     # A new file renamed over the old one never writes through a hard link.
-    temporary = path.parent / f".metalir-{secrets.token_hex(8)}.json"
+    temporary = path.parent / f".clearmeta-{secrets.token_hex(8)}.json"
     try:
         temporary.write_text(
             json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -143,7 +143,7 @@ def _clean(args: argparse.Namespace) -> int:
         if not args.overwrite:
             raise core.UsageError(f"The report already exists: {args.report}. Use --overwrite.")
         if not _is_report(args.report):
-            raise core.UsageError(f"Not a Metalir report, not overwriting: {args.report}")
+            raise core.UsageError(f"Not a ClearMeta report, not overwriting: {args.report}")
     profile = profiles.load(args.profile)
     options = core.Options(profile, args.dry_run, args.overwrite, args.deep, args.allow_hdr_change)
 
@@ -218,13 +218,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return handlers[args.command](args)
     except (core.UsageError, profiles.ProfileError) as error:
-        print(f"metalir: {error}", file=sys.stderr)
+        print(f"clearmeta: {error}", file=sys.stderr)
         return USAGE
     except tools.ToolMissing as error:
-        print(f"metalir: {error}", file=sys.stderr)
+        print(f"clearmeta: {error}", file=sys.stderr)
         return DEPENDENCY
     except KeyboardInterrupt:
         return INTERNAL
     except Exception as error:
-        print(f"metalir: unexpected error: {type(error).__name__}: {error}", file=sys.stderr)
+        print(f"clearmeta: unexpected error: {type(error).__name__}: {error}", file=sys.stderr)
         return INTERNAL

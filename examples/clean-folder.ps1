@@ -1,10 +1,10 @@
 # Preview, then clean every supported file in a folder.
 param(
     [Parameter(Mandatory)] [string] $InputDir,
-    [string] $OutputDir = "metalir-output"
+    [string] $OutputDir = "clearmeta-output"
 )
 
-metalir clean $InputDir -r -o $OutputDir --dry-run
+clearmeta clean $InputDir -r -o $OutputDir --dry-run
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-metalir clean $InputDir -r -o $OutputDir --report "$OutputDir.report.json"
+clearmeta clean $InputDir -r -o $OutputDir --report "$OutputDir.report.json"
 exit $LASTEXITCODE

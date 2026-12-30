@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from metalir import profiles
-from metalir.classify import classify
-from metalir.model import PROTECTED
-from metalir.model import PrivacyClass as C
+from clearmeta import profiles
+from clearmeta.classify import classify
+from clearmeta.model import PROTECTED
+from clearmeta.model import PrivacyClass as C
 
 
 @pytest.mark.parametrize(

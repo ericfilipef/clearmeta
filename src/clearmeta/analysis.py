@@ -4,11 +4,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from metalir import provenance, structure
-from metalir.backends import exiftool, ffmpeg
-from metalir.classify import classify
-from metalir.model import Tag
-from metalir.profiles import Profile
+from clearmeta import provenance, structure
+from clearmeta.backends import exiftool, ffmpeg
+from clearmeta.classify import classify
+from clearmeta.model import Tag
+from clearmeta.profiles import Profile
 
 # ExifTool misses stream and custom tags in these containers.
 _PROBED = ("mkv", "webm", "avi")

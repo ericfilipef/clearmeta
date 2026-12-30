@@ -9,13 +9,13 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from metalir import structure, tools, verify
-from metalir.analysis import Analysis, analyse, split
-from metalir.backends import avi, exiftool, ffmpeg
-from metalir.backends import clean as backend
-from metalir.detect import EXTENSIONS, detect
-from metalir.model import FileResult, Status
-from metalir.profiles import BUILTIN, Profile
+from clearmeta import structure, tools, verify
+from clearmeta.analysis import Analysis, analyse, split
+from clearmeta.backends import avi, exiftool, ffmpeg
+from clearmeta.backends import clean as backend
+from clearmeta.detect import EXTENSIONS, detect
+from clearmeta.model import FileResult, Status
+from clearmeta.profiles import BUILTIN, Profile
 
 _LINK_TAGS = (
     (stat.IO_REPARSE_TAG_SYMLINK, stat.IO_REPARSE_TAG_MOUNT_POINT) if os.name == "nt" else ()
@@ -197,7 +197,7 @@ def _write(
         result.status, result.reason = Status.FAILED, "disk_full"
         return
     suffix = _SUFFIXES.get(found.format, f".{found.format}")
-    temporary = destination.parent / f".metalir-{secrets.token_hex(8)}{suffix}"
+    temporary = destination.parent / f".clearmeta-{secrets.token_hex(8)}{suffix}"
     try:
         if result.removed:
             backend.write(source, temporary, found, options.profile)

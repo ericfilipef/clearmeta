@@ -1,11 +1,11 @@
 {
-  "name": "metalir",
-  "owner": { "name": "Metalir maintainers" },
+  "name": "clearmeta",
+  "owner": { "name": "ClearMeta maintainers" },
   "plugins": [
     {
-      "name": "metalir",
+      "name": "clearmeta",
       "source": "./",
-      "description": "Skill for removing personal metadata from images and videos with the Metalir CLI."
+      "description": "Skill for removing personal metadata from images and videos with the ClearMeta CLI."
     }
   ]
 }

@@ -2,7 +2,7 @@
 # Preview, then clean every supported file in a folder.
 set -eu
 input="$1"
-output="${2:-metalir-output}"
+output="${2:-clearmeta-output}"
 
-metalir clean "$input" -r -o "$output" --dry-run
-metalir clean "$input" -r -o "$output" --report "$output.report.json"
+clearmeta clean "$input" -r -o "$output" --dry-run
+clearmeta clean "$input" -r -o "$output" --report "$output.report.json"

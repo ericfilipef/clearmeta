@@ -1,18 +1,18 @@
 ---
-name: metalir
-description: Remove personal metadata (GPS location, device, author details, dates) from photos and videos with the Metalir command-line tool, without re-encoding, and verify the result. Use when the user wants to clean, anonymise or check the metadata of images or videos before sharing them.
+name: clearmeta
+description: Remove personal metadata (GPS location, device, author details, dates) from photos and videos with the ClearMeta command-line tool, without re-encoding, and verify the result. Use when the user wants to clean, anonymise or check the metadata of images or videos before sharing them.
 ---
 
-# Metalir
+# ClearMeta
 
-Metalir runs locally and offline. It writes cleaned copies; it never changes an original.
+ClearMeta runs locally and offline. It writes cleaned copies; it never changes an original.
 
 ## Sequence
 
-1. `metalir doctor` — ExifTool and FFmpeg must be available. If not, tell the user what is missing. Do not install anything without their approval.
-2. `metalir inspect PATH --json` — see which metadata each file carries. Add `-r` for subfolders.
-3. `metalir clean PATH --dry-run --json` — show what would be removed and kept.
-4. `metalir clean PATH -o DIR --json` — write the cleaned copies (default `./metalir-output/`).
+1. `clearmeta doctor` — ExifTool and FFmpeg must be available. If not, tell the user what is missing. Do not install anything without their approval.
+2. `clearmeta inspect PATH --json` — see which metadata each file carries. Add `-r` for subfolders.
+3. `clearmeta clean PATH --dry-run --json` — show what would be removed and kept.
+4. `clearmeta clean PATH -o DIR --json` — write the cleaned copies (default `./clearmeta-output/`).
 
 Profiles (`-p`): `location` removes GPS and previews; `standard` (default) also removes device, personal, date, software and unknown data; `strict` also removes titles and descriptions. Copyright, author, licence and synthetic-content labels are always kept.
 

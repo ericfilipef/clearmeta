@@ -2,7 +2,7 @@
 
 import re
 
-from metalir.model import PrivacyClass as C
+from clearmeta.model import PrivacyClass as C
 
 # Describe how the media is encoded or laid out. Nothing here identifies anyone.
 _TECHNICAL = frozenset(

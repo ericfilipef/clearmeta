@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from metalir.backends import avi
-from metalir.model import PrivacyClass as C
+from clearmeta.backends import avi
+from clearmeta.model import PrivacyClass as C
 
 
 def chunk(kind: bytes, data: bytes) -> bytes:

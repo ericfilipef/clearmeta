@@ -34,7 +34,7 @@ def find(name: str) -> Path:
     """Absolute path of a program on PATH, never one inside the current directory."""
     found = shutil.which(name)
     if found is None:
-        raise ToolMissing(f"{name} was not found on PATH. Install it and run `metalir doctor`.")
+        raise ToolMissing(f"{name} was not found on PATH. Install it and run `clearmeta doctor`.")
     path = Path(found).resolve()
     # On Windows which() searches the current directory first: a planted binary must not win.
     if path.parent == Path.cwd().resolve():

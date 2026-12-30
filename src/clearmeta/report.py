@@ -3,9 +3,9 @@
 from collections.abc import Sequence
 from typing import Any
 
-from metalir import __version__
-from metalir.model import FileResult, Status, Tag
-from metalir.model import PrivacyClass as C
+from clearmeta import __version__
+from clearmeta.model import FileResult, Status, Tag
+from clearmeta.model import PrivacyClass as C
 
 SCHEMA_VERSION = "1"
 # Only these say nothing about a person, a place or a history.
@@ -66,7 +66,7 @@ def build(
         summary[str(result.status)] += 1
     return {
         "schema_version": SCHEMA_VERSION,
-        "metalir_version": __version__,
+        "clearmeta_version": __version__,
         "command": command,
         "profile": profile,
         "dry_run": dry_run,

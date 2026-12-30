@@ -1,4 +1,4 @@
-# Metalir
+# ClearMeta
 
 Remove personal metadata from images and videos without re-encoding them, then verify the result.
 

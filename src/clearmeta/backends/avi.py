@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
-from metalir.model import PrivacyClass as C
+from clearmeta.model import PrivacyClass as C
 
 # `strd` is left alone: it can hold codec initialisation data.
 _PRIVATE_CHUNKS = frozenset((b"IDIT", b"strn", b"_PMX"))

@@ -7,7 +7,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
-from metalir.cli import main
+from clearmeta.cli import main
 
 pytestmark = pytest.mark.integration
 
@@ -49,7 +49,7 @@ def test_partial_exit_code(fixtures: Path, tmp_path: Path) -> None:
 )
 def test_usage_errors(arguments: list[str], capsys: pytest.CaptureFixture[str]) -> None:
     assert main(arguments) == 2
-    assert capsys.readouterr().err.startswith("metalir: ")
+    assert capsys.readouterr().err.startswith("clearmeta: ")
 
 
 def test_missing_tool(fixtures: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

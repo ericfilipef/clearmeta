@@ -21,7 +21,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from PIL import Image, ImageCms
 
-from metalir import tools
+from clearmeta import tools
 
 pillow_heif.register_heif_opener()
 
@@ -333,7 +333,7 @@ def _signer() -> "c2pa.Signer":
 def signed(out: Path) -> None:
     manifest = json.dumps(
         {
-            "claim_generator_info": [{"name": "metalir-fixtures", "version": "1"}],
+            "claim_generator_info": [{"name": "clearmeta-fixtures", "version": "1"}],
             "assertions": [
                 {
                     "label": "c2pa.actions",

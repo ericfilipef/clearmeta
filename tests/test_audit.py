@@ -7,11 +7,11 @@ import pytest
 from fixtures import _exiftool, _ffmpeg
 from PIL import Image, PngImagePlugin
 
-from metalir import core, profiles
-from metalir.classify import classify
-from metalir.cli import main
-from metalir.model import FileResult, Status
-from metalir.model import PrivacyClass as C
+from clearmeta import core, profiles
+from clearmeta.classify import classify
+from clearmeta.cli import main
+from clearmeta.model import FileResult, Status
+from clearmeta.model import PrivacyClass as C
 
 SECRET = b"AUDIT-CANARY-12.5,-45.25"
 

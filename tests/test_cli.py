@@ -1,7 +1,7 @@
 import pytest
 
-from metalir import __version__
-from metalir.cli import main
+from clearmeta import __version__
+from clearmeta.cli import main
 
 
 def test_version(capsys: pytest.CaptureFixture[str]) -> None:

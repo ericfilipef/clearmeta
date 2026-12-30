@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from metalir import tools
+from clearmeta import tools
 
 
 @pytest.fixture(scope="session")

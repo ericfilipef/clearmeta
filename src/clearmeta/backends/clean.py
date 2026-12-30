@@ -5,10 +5,10 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from metalir.analysis import Analysis, split
-from metalir.backends import avi, bmff, exiftool, ffmpeg
-from metalir.model import PrivacyClass as C
-from metalir.profiles import Profile
+from clearmeta.analysis import Analysis, split
+from clearmeta.backends import avi, bmff, exiftool, ffmpeg
+from clearmeta.model import PrivacyClass as C
+from clearmeta.profiles import Profile
 
 _QUICKTIME = ("mp4", "m4v", "mov")
 _DATES = [

@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Shared instructions for coding agents and contributors working on Metalir.
+Shared instructions for coding agents and contributors working on ClearMeta.
 
 ## Project
 
-Metalir is a local, offline command-line tool that removes personal metadata from images and videos without re-encoding them, then verifies the result. It is written in Python 3.11+ with no runtime Python dependencies. ExifTool and FFmpeg run as external processes.
+ClearMeta is a local, offline command-line tool that removes personal metadata from images and videos without re-encoding them, then verifies the result. It is written in Python 3.11+ with no runtime Python dependencies. ExifTool and FFmpeg run as external processes.
 
 Maintainer notes may exist in `interno/` (Portuguese, git-ignored, main checkout only). If that folder is present, read `interno/HANDOFF.md` and `interno/PROGRESSO.md` before starting, and update `PROGRESSO.md` when you finish a task. Never copy its contents into public files.
 
@@ -12,15 +12,15 @@ Maintainer notes may exist in `interno/` (Portuguese, git-ignored, main checkout
 
 | Path | Role |
 |---|---|
-| `src/metalir/cli.py` | Arguments, human output, exit codes |
-| `src/metalir/core.py` | `inspect`, `clean` and `verify` pipeline |
-| `src/metalir/tools.py` | The only module allowed to use `subprocess` |
-| `src/metalir/classify.py`, `profiles.py` | Privacy classes and profiles |
-| `src/metalir/provenance.py` | C2PA and synthetic-content detection |
-| `src/metalir/verify.py` | Media and residual-metadata checks |
-| `src/metalir/report.py` | JSON output and redaction |
-| `src/metalir/backends/` | ExifTool, FFmpeg and AVI writers |
-| `skills/metalir/` | Skill for people who use Metalir through an agent |
+| `src/clearmeta/cli.py` | Arguments, human output, exit codes |
+| `src/clearmeta/core.py` | `inspect`, `clean` and `verify` pipeline |
+| `src/clearmeta/tools.py` | The only module allowed to use `subprocess` |
+| `src/clearmeta/classify.py`, `profiles.py` | Privacy classes and profiles |
+| `src/clearmeta/provenance.py` | C2PA and synthetic-content detection |
+| `src/clearmeta/verify.py` | Media and residual-metadata checks |
+| `src/clearmeta/report.py` | JSON output and redaction |
+| `src/clearmeta/backends/` | ExifTool, FFmpeg and AVI writers |
+| `skills/clearmeta/` | Skill for people who use ClearMeta through an agent |
 | `tests/`, `docs/` | Tests and public documentation |
 
 Nothing imports `cli`. `core` never prints.
@@ -33,7 +33,7 @@ uv run pytest -m "not integration"   # fast tests
 uv run pytest                    # all tests; needs ExifTool and FFmpeg
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src
-uv run metalir doctor            # check external tools
+uv run clearmeta doctor            # check external tools
 ```
 
 ## Hard rules

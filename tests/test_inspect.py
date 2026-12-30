@@ -6,10 +6,10 @@ import jsonschema
 import pytest
 from fixtures import IMAGES, canaries_in
 
-from metalir import core
-from metalir.cli import main
-from metalir.model import PrivacyClass as C
-from metalir.model import Status
+from clearmeta import core
+from clearmeta.cli import main
+from clearmeta.model import PrivacyClass as C
+from clearmeta.model import Status
 
 pytestmark = pytest.mark.integration
 

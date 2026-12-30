@@ -4,8 +4,8 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from metalir.model import PROTECTED
-from metalir.model import PrivacyClass as C
+from clearmeta.model import PROTECTED
+from clearmeta.model import PrivacyClass as C
 
 
 class ProfileError(Exception):

@@ -5,10 +5,10 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from metalir import tools
-from metalir.classify import classify
-from metalir.model import PrivacyClass as C
-from metalir.profiles import Profile
+from clearmeta import tools
+from clearmeta.classify import classify
+from clearmeta.model import PrivacyClass as C
+from clearmeta.profiles import Profile
 
 # The demuxer is forced from the detected content, so a playlist cannot pose as a video.
 _DEMUXERS = {

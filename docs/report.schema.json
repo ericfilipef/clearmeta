@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Metalir report, schema version 1",
+  "title": "ClearMeta report, schema version 1",
   "type": "object",
-  "required": ["schema_version", "metalir_version", "command", "profile", "dry_run", "summary", "files"],
+  "required": ["schema_version", "clearmeta_version", "command", "profile", "dry_run", "summary", "files"],
   "properties": {
     "schema_version": { "const": "1" },
-    "metalir_version": { "type": "string" },
+    "clearmeta_version": { "type": "string" },
     "command": { "enum": ["inspect", "clean", "verify"] },
     "profile": { "type": "string" },
     "dry_run": { "type": "boolean" },

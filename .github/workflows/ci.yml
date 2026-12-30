@@ -34,4 +34,4 @@ jobs:
       - run: uv run mypy src
       - run: uv run pytest
       - run: uv build
-      - run: uv run --isolated --no-project --with ./dist/metalir-0.1.0.dev0-py3-none-any.whl metalir --version
+      - run: uv run --isolated --no-project --with ./dist/clearmeta-0.1.0.dev0-py3-none-any.whl clearmeta --version
