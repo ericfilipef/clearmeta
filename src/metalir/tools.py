@@ -93,6 +93,8 @@ def _read_capped(stream: "tempfile._TemporaryFileWrapper[bytes]", limit: int, na
 def _kill_tree(process: "subprocess.Popen[bytes]") -> None:
     if sys.platform == "win32":
         taskkill = Path(os.environ["SYSTEMROOT"]) / "System32" / "taskkill.exe"
+        # Fixed program and arguments; the only variable is our own child's PID.
+        # nosemgrep: dangerous-subprocess-use-tainted-env-args
         subprocess.run(
             [str(taskkill), "/T", "/F", "/PID", str(process.pid)], capture_output=True, check=False
         )

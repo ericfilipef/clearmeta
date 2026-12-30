@@ -1,6 +1,8 @@
 """Write a cleaned copy of `source` to `target`, a new file with an ASCII name."""
 
+import os
 import shutil
+import tempfile
 from pathlib import Path
 
 from metalir.analysis import Analysis, split
@@ -57,6 +59,21 @@ def _exiftool(source: Path, target: Path, found: Analysis, profile: Profile) -> 
     ]
     if quicktime and C.TIME in profile.remove:
         args += _DATES
+    _run(args, source, target)
+
+
+def _run(args: list[str], source: Path, target: Path) -> None:
+    # Windows cannot start a process in a directory longer than this: stage somewhere short.
+    if os.name == "nt" and len(str(target.parent)) > 240:
+        with tempfile.TemporaryDirectory() as staging:
+            short = Path(staging) / target.name
+            _write_copy(args, source, short)
+            shutil.move(short, target)
+    else:
+        _write_copy(args, source, target)
+
+
+def _write_copy(args: list[str], source: Path, target: Path) -> None:
     # -o expands % codes: only the generated relative name goes there.
     done = exiftool.run(
         [*args, "-o", target.name, str(source.resolve())],
