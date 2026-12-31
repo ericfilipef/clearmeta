@@ -5,7 +5,7 @@
 
 **Clean. Simple. Private.**
 
-ClearMeta removes personal metadata from images and videos without re-encoding them, then checks the cleaned copy. It runs locally, keeps the original, and provides JSON for scripts and coding agents.
+ClearMeta removes personal metadata from images, video, and audio without re-encoding them, then checks the cleaned copy. It runs locally, keeps the original, and provides JSON for scripts and coding agents.
 
 [Português (Brasil)](README.pt-BR.md)
 
@@ -55,6 +55,7 @@ Profiles preserve technical, rights, and synthetic-content metadata. [Profiles a
 | Windows fixture result | Formats |
 |---|---|
 | Cleaned and checked | JPEG, PNG, APNG, WebP, TIFF, HEIC, AVIF, GIF, MP4, M4V, MOV, AVI |
+| Audio cleaned and checked | MP3, WAV, AAC (ADTS), FLAC, M4A |
 | Checked with remaining metadata in the main fixtures | MKV and WebM with subtitles or attachments |
 
 Results depend on what each file contains. See the [tested cases and limitations](docs/formats.md) for details.
@@ -88,14 +89,14 @@ ClearMeta provides a [skill](skills/clearmeta/SKILL.md) and a CLI workflow for C
 |---|---|
 | [ExifTool](https://exiftool.org/) | You want to inspect or edit specific metadata tags directly. |
 | [FFmpeg](https://ffmpeg.org/ffmpeg.html#Streamcopy) | You need explicit control over streams, containers, or remuxing. |
-| [MAT2](https://github.com/jvoisin/mat2/blob/main/doc/mat2.1) | You also need to handle documents or audio formats. |
+| [MAT2](https://github.com/jvoisin/mat2/blob/main/doc/mat2.1) | You also need to handle documents. |
 
 References checked on 2026-12-30.
 
 ## Security and limitations
 
 - Processing is offline. Reports include file paths, even when tag values are hidden.
-- Cleaning blocks files with detected Content Credentials (C2PA). Synthetic-content labels are preserved. [Security model](docs/security-model.md)
+- Cleaning blocks rewrites of files with detected Content Credentials (C2PA) and lists targeted fields still present. Inspection remains available, and `verify` compares the file and local sidecars byte for byte. Synthetic-content labels are preserved. [Security model](docs/security-model.md)
 - Subtitles, attachments, timed data, and material embedded in media may remain. Review `partial` results before sharing a file.
 - HDR gain maps can block cleaning. `--allow-hdr-change` can change how an image displays.
 - The tests use synthetic fixtures. Camera-specific metadata and real-world variants may behave differently.

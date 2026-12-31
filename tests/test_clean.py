@@ -8,6 +8,7 @@ import pytest
 from fixtures import IMAGES, canaries_in
 
 from clearmeta import core, profiles
+from clearmeta.backends import exiftool
 from clearmeta.model import FileResult, Status
 
 pytestmark = pytest.mark.integration
@@ -55,6 +56,41 @@ def test_strict_removes_every_canary(fixtures: Path, tmp_path: Path, name: str) 
     result = run(fixtures / name, tmp_path, "strict")
     assert done(name, result), describe(result)
     assert not canaries_in(Path(result.output or "")), describe(result)
+
+
+def test_jpeg_extension_in_batch(fixtures: Path, tmp_path: Path) -> None:
+    source = tmp_path / "inputs"
+    source.mkdir()
+    for name in ("photo.jpg", "photo.jpeg"):
+        shutil.copyfile(fixtures / "photo.jpg", source / name)
+    output = tmp_path / "outputs"
+    results = core.clean([source], output, core.Options(profiles.BUILTIN["strict"]), jobs=2)
+    assert [(r.format, r.status) for r in results] == [("jpeg", Status.CLEANED)] * 2
+    assert {path.name for path in output.iterdir()} == {"photo.jpg", "photo.jpeg"}
+    assert all(not canaries_in(path) for path in output.iterdir())
+
+
+def test_strict_removes_iptc_keywords_and_exif_thumbnail(fixtures: Path, tmp_path: Path) -> None:
+    source = tmp_path / "preview.jpg"
+    shutil.copyfile(fixtures / "photo.jpg", source)
+    tiny = fixtures / "raw" / "a.jpg"
+    written = exiftool.run([
+        "-overwrite_original", "-IPTC:Keywords=CANARY-KEYWORD", "-IPTC:By-line=KEEP-BYLINE",
+        f"-ThumbnailImage<={tiny}", "-IFD1:Orientation#=3", str(source),
+    ])  # fmt: skip
+    assert written.returncode == 0
+    profile = profiles.BUILTIN["strict"]
+    before = core.inspect_file(source, profile)
+    targets = {"IPTC:Keywords", "IFD1:ThumbnailImage"}
+    assert targets <= {tag.name for tag in before.removed}
+
+    result = run(source, tmp_path / "out", "strict")
+    assert result.status == Status.CLEANED, describe(result)
+    assert result.output is not None
+    data = Path(result.output).read_bytes()
+    assert b"CANARY-KEYWORD" not in data and b"KEEP-BYLINE" in data
+    assert result.comparison is not None
+    assert targets <= {tag.name for tag in result.comparison.removed}
 
 
 @pytest.mark.parametrize("name", NAMES)

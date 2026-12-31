@@ -22,7 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     parser = argparse.ArgumentParser(
         prog="clearmeta",
-        description="Remove personal metadata from images and videos without re-encoding.",
+        description="Remove personal metadata from images, video and audio without re-encoding.",
     )
     parser.add_argument("--version", action="version", version=f"clearmeta {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
@@ -124,13 +124,16 @@ def _printable(text: str) -> str:
 def _print_file(result: FileResult, show_values: bool, verbose: bool) -> None:
     detail = f" [{result.reason}]" if result.reason else ""
     print(f"{_printable(result.source)}: {result.format or 'unknown'}, {result.status}{detail}")
+    credential_block = result.status == Status.BLOCKED and result.reason == "provenance_present"
     for label, tags in (
-        ("remove", result.removed),
-        ("keep", result.kept),
+        ("removed", result.comparison.removed)
+        if result.comparison
+        else ("remove", [] if credential_block else result.removed),
+        ("kept", result.comparison.kept) if result.comparison else ("keep", result.kept),
         ("remaining", result.remaining),
     ):
         for tag in tags:
-            if label == "keep" and tag.privacy == "technical" and not verbose:
+            if label in ("keep", "kept") and tag.privacy == "technical" and not verbose:
                 continue
             value = report.display_value(tag, show_values, format_=result.format)
             shown = "(hidden)" if value is None else value
@@ -141,8 +144,9 @@ def _print_file(result: FileResult, show_values: bool, verbose: bool) -> None:
             print(f"  failed check: {check.name}", file=sys.stderr)
     if result.output and result.status != Status.FAILED:
         print(f"  output: {_printable(result.output)}")
-    for warning in result.warnings if verbose or result.status == Status.FAILED else []:
-        print(f"  warning: {_printable(warning)}", file=sys.stderr)
+    if verbose or result.status == Status.FAILED or result.reason == "provenance_present":
+        for warning in result.warnings:
+            print(f"  warning: {_printable(warning)}", file=sys.stderr)
 
 
 def _inspect(args: argparse.Namespace) -> int:

@@ -47,6 +47,12 @@ class Check:
     after: str | None = None
 
 
+@dataclass(frozen=True)
+class MetadataComparison:
+    removed: list[Tag]
+    kept: list[Tag]
+
+
 @dataclass
 class FileResult:
     source: str
@@ -59,3 +65,4 @@ class FileResult:
     remaining: list[Tag] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     checks: list[Check] = field(default_factory=list)
+    comparison: MetadataComparison | None = None

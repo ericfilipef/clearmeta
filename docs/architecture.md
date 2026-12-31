@@ -16,4 +16,4 @@ ClearMeta is a Python CLI with no runtime Python dependencies. The application r
 
 The CLI calls the core, which orchestrates the format-specific backends. Metadata is collected before cleaning so the core can block a protected input and determine what to remove. The CLI and JSON formatter apply redaction when presenting results.
 
-ExifTool handles image formats and QuickTime containers. FFmpeg remuxes Matroska and WebM with stream copying. The AVI backend edits recognized RIFF metadata in a temporary copy. See [the format results](formats.md) and [verification checks](quality-verification.md).
+ExifTool handles image formats and QuickTime containers, including M4A. FFmpeg remuxes Matroska, WebM, MP3, WAV, ADTS AAC, and FLAC with stream copying. The AVI backend edits recognized RIFF metadata in a temporary copy. See [the format results](formats.md) and [verification checks](quality-verification.md).

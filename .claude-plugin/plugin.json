@@ -1,6 +1,6 @@
 {
   "name": "clearmeta",
   "version": "0.1.0",
-  "description": "Skill for removing personal metadata from images and videos with the ClearMeta CLI.",
+  "description": "Skill for removing personal metadata from images, video, and audio with the ClearMeta CLI.",
   "license": "Apache-2.0"
 }

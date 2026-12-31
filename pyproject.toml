@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "clearmeta"
 dynamic = ["version"]
-description = "Remove personal metadata from images and videos without re-encoding, then verify the result."
+description = "Remove personal metadata from images, video, and audio without re-encoding, then verify the result."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"

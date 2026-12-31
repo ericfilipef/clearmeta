@@ -6,9 +6,10 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
+from c2pa import Context, Reader
 from PIL import Image
 
-from clearmeta import core, profiles, tools
+from clearmeta import core, profiles, provenance, report, tools
 from clearmeta.backends import exiftool
 from clearmeta.model import Status
 
@@ -98,6 +99,52 @@ def test_leftover_metadata_is_partial(fixtures: Path, tmp_path: Path) -> None:
     result = core.verify_pair(fixtures / "photo.jpg", copy, profiles.load("strict"))
     assert result.status == Status.PARTIAL
     assert [tag.name for tag in result.remaining] == ["IFD0:Make"]
+    assert result.comparison is not None
+    assert "IFD0:Make" not in {tag.name for tag in result.comparison.removed}
+    assert "IFD0:Model" in {tag.name for tag in result.comparison.removed}
+    assert "IFD0:Orientation" in {tag.name for tag in result.comparison.kept}
+    comparison = report.build("verify", [result], profile="strict")["files"][0]["comparison"]
+    sensitive = next(tag for tag in comparison["removed"] if tag["tag"] == "IFD0:Model")
+    assert sensitive["value"] is None and sensitive["redacted"]
+
+
+@pytest.mark.parametrize("name", ["signed.jpg", "signed.png", "signed.mp4"])
+def test_signed_copy_is_comparable_without_rewriting(
+    fixtures: Path, tmp_path: Path, name: str
+) -> None:
+    original = fixtures / name
+    copy = tmp_path / name
+    profile = profiles.BUILTIN["strict"]
+    before = original.read_bytes()
+    ctx = Context.from_dict({"verify": {"remote_manifest_fetch": False, "ocsp_fetch": False}})
+    with Reader(str(original), context=ctx) as reader:
+        assert reader.get_validation_state() == "Valid", reader.get_validation_results()
+    shutil.copyfile(original, copy)
+
+    inspected = core.inspect_file(original, profile)
+    assert inspected.status == Status.UNCHANGED
+    assert any(tag.value.startswith("CANARY-") for tag in inspected.removed)
+    assert any(provenance.credential_indicator(tag.name) for tag in inspected.kept)
+    assert all(not provenance.credential_indicator(tag.name) for tag in inspected.removed)
+    blocked = core.clean([original], tmp_path / "out", core.Options(profile))[0]
+    assert blocked.status == Status.BLOCKED
+    assert blocked.remaining == inspected.removed and blocked.output is None
+    assert not (tmp_path / "out").exists()
+
+    result = core.verify_pair(original, copy, profile)
+    assert (result.status, result.reason) == (Status.PARTIAL, "provenance_present"), result
+    assert result.remaining == inspected.removed
+    assert result.comparison is not None and not result.comparison.removed
+    assert [(check.name, check.passed) for check in result.checks] == [
+        ("file_hash", True), ("credential_sidecars", True),
+    ]  # fmt: skip
+    with Reader(str(copy), context=ctx) as reader:
+        assert reader.get_validation_state() == "Valid", reader.get_validation_results()
+    assert original.read_bytes() == copy.read_bytes() == before
+
+
+def test_signed_pair_rejects_different_asset_bytes(fixtures: Path) -> None:
+    assert failed_checks(fixtures / "signed.jpg", fixtures / "photo.jpg") == {"file_hash"}
 
 
 def test_check_that_cannot_run_fails(

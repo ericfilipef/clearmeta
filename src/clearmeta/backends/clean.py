@@ -5,12 +5,12 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from clearmeta.analysis import Analysis, split
+from clearmeta.analysis import QUICKTIME, Analysis, split
 from clearmeta.backends import avi, bmff, exiftool, ffmpeg
+from clearmeta.detect import AUDIO
 from clearmeta.model import PrivacyClass as C
 from clearmeta.profiles import Profile
 
-_QUICKTIME = ("mp4", "m4v", "mov")
 _DATES = [
     f"-QuickTime:{name}=0000:00:00 00:00:00"
     for prefix in ("", "Track", "Media")
@@ -25,7 +25,7 @@ _PNG_RENDERING = ("-PNG-pHYs:all", "-PNG:Gamma", "-PNG:SRGBRendering")
 
 
 def write(source: Path, target: Path, found: Analysis, profile: Profile) -> None:
-    if found.format in ("mkv", "webm"):
+    if found.format in ("mkv", "webm") or found.format in AUDIO - QUICKTIME:
         ffmpeg.clean(source, target, found.format, profile)
     elif found.format == "avi":
         shutil.copyfile(source, target)
@@ -47,7 +47,7 @@ def write(source: Path, target: Path, found: Analysis, profile: Profile) -> None
 
 def _exiftool(source: Path, target: Path, found: Analysis, profile: Profile) -> None:
     removed, kept = split(found.tags, profile)
-    quicktime = found.format in _QUICKTIME
+    quicktime = found.format in QUICKTIME
     args: list[str] = []
     # Removing unknown data means keeping only what is listed; otherwise delete just the targets.
     remove_all = C.UNKNOWN in profile.remove
@@ -102,4 +102,5 @@ def _write_copy(args: list[str], source: Path, target: Path) -> None:
 def _writable(name: str) -> bool:
     """Leave out what our own scanners report and what ExifTool only derives."""
     group = name.partition(":")[0]
-    return not group.startswith(("Structure", "File", "ICC")) or name == "File:Comment"
+    readers = ("Structure", "File", "ICC", "Format", "Stream", "Chapter")
+    return not group.startswith(readers) or name == "File:Comment"

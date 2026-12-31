@@ -346,8 +346,8 @@ def signed(out: Path) -> None:
     )
     signer = _signer()
     sources = {
-        "jpg": ("image/jpeg", out / "raw" / "a.jpg"),
-        "png": ("image/png", out / "raw" / "a.png"),
+        "jpg": ("image/jpeg", out / "photo.jpg"),
+        "png": ("image/png", out / "photo.png"),
         "mp4": ("video/mp4", out / "clip.mp4"),
     }
     for ext, (mime, source) in sources.items():

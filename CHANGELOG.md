@@ -6,6 +6,8 @@ All notable changes are recorded here. The project follows [Semantic Versioning]
 
 ### Added
 
+- Lossless cleaning and verification for MP3, WAV, AAC in ADTS, FLAC, and M4A audio.
+- Before-and-after metadata comparison in clean and verify reports, with redaction and no change to schema version 1 fields.
 - `inspect`, `clean`, `verify`, `profiles` and `doctor` commands.
 - Cleaning without re-encoding for JPEG, PNG, WebP, TIFF, HEIC, AVIF, GIF, MP4, M4V, MOV, MKV, WebM and AVI.
 - Verification of media streams, frame timeline and kept metadata; a failed check delivers no output.
@@ -17,6 +19,10 @@ All notable changes are recorded here. The project follows [Semantic Versioning]
 
 ### Fixed
 
+- Clear inherited stream metadata explicitly during remuxing and preserve profile-selected fields.
+- Distinguish an EXIF thumbnail's rendering tags from the main JPEG and exclude computed IPTC checksums from residual-metadata reporting.
+- Verify byte-for-byte copies when no tags require rewriting.
+- Allow read-only byte and sidecar comparisons for protected pairs. List metadata left on protected inputs when rewriting is blocked.
 - Redact file-defined metadata keys in reports and terminal output by default.
 - Treat PNG chromaticity and transparency, MOV timecode references, and Matroska display dimensions as technical metadata.
 - Allow removal of free-form filename tags on Matroska audio and video streams while verifying attachment filenames.

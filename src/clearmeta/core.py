@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from clearmeta import structure, tools, verify
-from clearmeta.analysis import Analysis, analyse, split
+from clearmeta.analysis import Analysis, analyse, compare, split
 from clearmeta.backends import avi, exiftool, ffmpeg
 from clearmeta.backends import clean as backend
 from clearmeta.detect import EXTENSIONS, detect
@@ -32,6 +32,7 @@ FILE_ERRORS = (
 )
 
 Progress = Callable[[FileResult, int, int], None]
+_CREDENTIAL_SCOPE = "Credential authenticity was not validated."
 
 
 class UsageError(Exception):
@@ -104,6 +105,9 @@ def inspect_file(path: Path, profile: Profile) -> FileResult:
     except FILE_ERRORS as error:
         return failure(path, format_, error)
     removed, kept = split(found.tags, profile)
+    warnings = [*found.warnings]
+    if found.block == "provenance_present":
+        warnings.append(_CREDENTIAL_SCOPE)
     return FileResult(
         str(path),
         Status.UNCHANGED,
@@ -111,7 +115,7 @@ def inspect_file(path: Path, profile: Profile) -> FileResult:
         reason=found.block,
         removed=removed,
         kept=kept,
-        warnings=found.warnings,
+        warnings=warnings,
     )
 
 
@@ -169,6 +173,9 @@ def clean_file(source: Path, destination: Path, root: Path, options: Options) ->
             found.block == "hdr_gain_map" and not options.allow_hdr_change
         ):
             result.status, result.reason = Status.BLOCKED, found.block
+            if found.block == "provenance_present":
+                result.remaining = list(removed)
+                result.warnings.append(_CREDENTIAL_SCOPE)
             return result
         if options.dry_run:
             return result
@@ -205,6 +212,7 @@ def _write(
         return
     suffix = _SUFFIXES.get(found.format, f".{found.format}")
     temporary = destination.parent / f".clearmeta-{secrets.token_hex(8)}{suffix}"
+    produced = found
     try:
         if result.removed:
             backend.write(source, temporary, found, options.profile)
@@ -212,16 +220,21 @@ def _write(
             result.checks = verify.media(
                 source, temporary, found, produced, options.profile, deep=options.deep
             )
-            if not all(check.passed for check in result.checks):
-                result.status, result.reason = Status.FAILED, "verification_failed"
-                return
-            if lost := verify.dropped(found, produced, options.profile):
-                result.warnings.append(f"Could not keep: {', '.join(lost)}")
             result.remaining, _ = split(produced.tags, options.profile)
             result.status = Status.PARTIAL if result.remaining else Status.CLEANED
         else:
             shutil.copyfile(source, temporary)
             result.status = Status.UNCHANGED
+            result.checks = [verify.copied(source, temporary)]
+            if options.deep and result.checks[0].passed:
+                result.checks.extend(
+                    verify.media(source, temporary, found, produced, options.profile, deep=True)
+                )
+        if not all(check.passed for check in result.checks):
+            result.status, result.reason = Status.FAILED, "verification_failed"
+            return
+        if result.removed and (lost := verify.dropped(found, produced, options.profile)):
+            result.warnings.append(f"Could not keep: {', '.join(lost)}")
         try:
             after = source.stat()
         except FileNotFoundError:
@@ -247,6 +260,7 @@ def _write(
             result.warnings.append("Use --overwrite to replace an earlier output.")
             return
         result.output = str(destination)
+        result.comparison = compare(found, produced, options.profile)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -301,7 +315,12 @@ def verify_pair(
                 str(original), Status.FAILED, format_, str(cleaned), reason="format_mismatch"
             )
         source, produced = analyse(original, format_), analyse(cleaned, format_)
-        checks = verify.media(original, cleaned, source, produced, profile, deep=deep)
+        protected = any(item.block == "provenance_present" for item in (source, produced))
+        checks = (
+            verify.protected_copy(original, cleaned)
+            if protected
+            else verify.media(original, cleaned, source, produced, profile, deep=deep)
+        )
     except tools.ToolMissing:
         raise
     except FILE_ERRORS as error:
@@ -315,6 +334,14 @@ def verify_pair(
         result.status, result.reason = Status.FAILED, "verification_failed"
     elif remaining:
         result.status = Status.PARTIAL
+    elif protected:
+        result.status = Status.UNCHANGED
+    if protected:
+        result.warnings.append(_CREDENTIAL_SCOPE)
+        if result.status != Status.FAILED:
+            result.reason = "provenance_present"
+    if result.status != Status.FAILED:
+        result.comparison = compare(source, produced, profile)
     return result
 
 
@@ -348,7 +375,7 @@ def _check_ffmpeg() -> Dependency:
     except tools.ToolError as error:
         return Dependency("ffmpeg", False, str(error))
     words = set(muxers.split())
-    needed = ("framehash", "framemd5", "matroska", "webm")
+    needed = ("framehash", "framemd5", "matroska", "webm", "mp3", "wav", "adts", "flac")
     if missing := [name for name in needed if name not in words]:
         detail = f"{program} lacks {', '.join(missing)}; install a full build"
         return Dependency("ffmpeg", False, detail)
