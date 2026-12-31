@@ -3,6 +3,7 @@
 import re
 
 from clearmeta.model import PrivacyClass as C
+from clearmeta.provenance import credential_indicator
 
 # Describe how the media is encoded or laid out. Nothing here identifies anyone.
 _TECHNICAL = frozenset(
@@ -48,7 +49,7 @@ _TECHNICAL = frozenset(
 
 # First match wins: CreatorTool is software, Creator is rights.
 _RULES: tuple[tuple[str, C], ...] = (
-    (r"(?i:DigitalSourceType)", C.SYNTHETIC),
+    (r"(?i:DigitalSourceType|^AIGenerated$|^SyntheticContent$)", C.SYNTHETIC),
     # What an image generator was asked for: typed by someone, and often holds local paths.
     (r"(?i:^(Parameters|Prompt|Workflow)$)", C.PERSONAL),
     (r"GPS|Location|^City$|State|Country|Sublocation|Province", C.LOCATION),
@@ -92,8 +93,8 @@ _GENERIC_HANDLERS = frozenset(
     ("VideoHandler", "SoundHandler", "SubtitleHandler", "DataHandler", "Core Media Video",
      "Core Media Audio", "Apple Video Media Handler", "Apple Sound Media Handler", "")
 )  # fmt: skip
-# ExifTool splits a C2PA manifest into these groups.
-_PROVENANCE_GROUPS = ("JUMBF", "CBOR", "C2PA", "JSON", "Jpeg2000")
+# ExifTool splits a C2PA manifest into these groups, besides those `credential_indicator` knows.
+_PROVENANCE_GROUPS = ("CBOR", "JSON", "Jpeg2000")
 
 
 # Content that is not analysed and often holds GPS counts as location: every profile says so.
@@ -110,6 +111,21 @@ _STRUCTURE = {
     "SubtitleTrack": C.LOCATION,
     "TimedMetadataTrack": C.LOCATION,
 }
+
+# These are fixed codec headers. An arbitrary Vorbis vendor string can still identify software.
+_AUDIO_HEADERS = {
+    "AAC": {"Channels", "ProfileType"},
+    "FLAC": {
+        "BlockSizeMin", "BlockSizeMax", "FrameSizeMin", "FrameSizeMax", "Channels",
+        "TotalSamples", "MD5Signature",
+    },
+    "MPEG": {
+        "MPEGAudioVersion", "AudioLayer", "AudioBitrate", "ChannelMode", "MSStereo",
+        "IntensityStereo", "CopyrightFlag", "OriginalMedia", "Emphasis", "VBRFrames",
+        "VBRBytes", "VBRScale",
+    },
+    "File": {"ID3Size"},
+}  # fmt: skip
 
 
 def _fixed_vocabulary(group: str, tag: str) -> bool:
@@ -129,10 +145,14 @@ def classify(name: str, value: str) -> C:
     group, _, tag = name.partition(":")
     if group.startswith("ICC"):
         return C.TECHNICAL
-    if group.startswith(_PROVENANCE_GROUPS) or name == "XMP-dcterms:Provenance":
+    if group.startswith(_PROVENANCE_GROUPS) or credential_indicator(name):
         return C.PROVENANCE
     if group == "Structure":
         return _STRUCTURE.get(tag, C.UNKNOWN)
+    if name == "IPTC:ApplicationRecordVersion":
+        return C.TECHNICAL
+    if tag in _AUDIO_HEADERS.get(group, ()) or (name == "Vorbis:Vendor" and value == "ffmpeg"):
+        return C.TECHNICAL
     if group == "PNG" and png_header_name(tag):
         return C.TECHNICAL
     if re.fullmatch(r"Track[0-9]+", group) and tag in (

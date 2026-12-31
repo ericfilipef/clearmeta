@@ -5,7 +5,7 @@
     {
       "name": "clearmeta",
       "source": "./",
-      "description": "Skill for removing personal metadata from images and videos with the ClearMeta CLI."
+      "description": "Skill for removing personal metadata from images, video, and audio with the ClearMeta CLI."
     }
   ]
 }

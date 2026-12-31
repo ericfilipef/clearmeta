@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
-FORMATS = ("mp4", "m4v", "mov", "heic", "heif", "avif")
+FORMATS = ("mp4", "m4v", "mov", "m4a", "heic", "heif", "avif")
 _TOP = frozenset(
     b"ftyp moov mdat free skip wide uuid meta pdin moof mfra sidx styp prft pnot PICT junk".split()
 )

@@ -8,6 +8,7 @@ from typing import Any
 
 from clearmeta import tools
 from clearmeta.classify import classify
+from clearmeta.detect import AUDIO
 from clearmeta.model import PrivacyClass as C
 from clearmeta.profiles import Profile
 
@@ -16,6 +17,10 @@ _DEMUXERS = {
     "mp4": "mov", "m4v": "mov", "mov": "mov", "heic": "mov", "avif": "mov",
     "mkv": "matroska", "webm": "matroska", "avi": "avi", "gif": "gif", "apng": "apng",
     "jpeg": "jpeg_pipe", "png": "png_pipe", "webp": "webp_pipe", "tiff": "tiff_pipe",
+    "m4a": "mov", "mp3": "mp3", "wav": "wav", "aac": "aac", "flac": "flac",
+}  # fmt: skip
+_MUXERS = {
+    "mkv": "matroska", "webm": "webm", "mp3": "mp3", "wav": "wav", "aac": "adts", "flac": "flac",
 }  # fmt: skip
 
 
@@ -46,6 +51,13 @@ def probe(path: Path, format_: str) -> dict[str, Any]:
     args += ["-show_data_hash", "sha256", "-of", "json", *_input(path, format_)]
     output = _run("ffprobe", args, path.stat().st_size)
     data: dict[str, Any] = json.loads(output.decode("utf-8", "replace"))
+    if format_ in AUDIO:
+        streams = data.get("streams", [])
+        if not any(s.get("codec_type") == "audio" for s in streams) or any(
+            s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic")
+            for s in streams
+        ):
+            raise Failed("The audio container does not contain a supported audio program.")
     return data
 
 
@@ -80,29 +92,38 @@ def tags(data: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 def clean(source: Path, target: Path, format_: str, profile: Profile) -> None:
-    """Remux MKV/WebM without any metadata, then write back what the profile keeps."""
+    """Copy streams and restore metadata the muxer can represent for this profile."""
     data = probe(source, format_)
     keep_chapters = C.DESCRIPTIVE not in profile.remove
 
-    def kept(key: str, value: str) -> bool:
-        privacy = classify(f"Format:{_key_name(key)}", value)
+    def kept(group: str, key: str, value: str) -> bool:
+        privacy = classify(f"{group}:{_key_name(key)}", value)
         return privacy != C.TECHNICAL and privacy not in profile.remove
 
     args = ["-nostdin", "-hide_banner", "-loglevel", "error", *_input(source, format_)]
     args += ["-map", "0", "-c", "copy", "-copy_unknown", "-map_metadata", "-1"]
+    args += ["-map_metadata:s", "-1"]
     args += ["-map_chapters", "0" if keep_chapters else "-1"]
     if any(s.get("codec_type") == "attachment" for s in data.get("streams", [])):
         args += ["-map_metadata:s:t", "0:s:t"]  # FFmpeg rejects this when nothing matches
-    for key, value in data["format"].get("tags", {}).items():
-        if kept(key, str(value)):
-            args += ["-metadata", f"{key}={value}"]
+    global_tags = [
+        (key, value)
+        for key, value in data["format"].get("tags", {}).items()
+        if kept("Format", key, str(value))
+    ]
+    if format_ == "aac" and global_tags:
+        args += ["-write_id3v2", "1"]
+    for key, value in global_tags:
+        args += ["-metadata", f"{key}={value}"]
     for position, stream in enumerate(data.get("streams", [])):
         if stream.get("codec_type") == "attachment":
             continue  # copied above with its file name and type
         for key, value in stream.get("tags", {}).items():
-            if key.lower() in ("language", "alpha_mode", "stereo_mode") or kept(key, str(value)):
+            if key.lower() in ("language", "alpha_mode", "stereo_mode") or kept(
+                f"Stream{position}", key, str(value)
+            ):
                 args += [f"-metadata:s:{position}", f"{key}={value}"]
-    args += ["-fflags", "+bitexact", "-f", "webm" if format_ == "webm" else "matroska"]
+    args += ["-fflags", "+bitexact", "-f", _MUXERS[format_]]
     _run("ffmpeg", [*args, f"file:{target.resolve()}"], source.stat().st_size)
 
 

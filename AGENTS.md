@@ -4,7 +4,7 @@ Shared instructions for coding agents and contributors working on ClearMeta.
 
 ## Project
 
-ClearMeta is a local, offline command-line tool that removes personal metadata from images and videos without re-encoding them, then verifies the result. It is written in Python 3.11+ with no runtime Python dependencies. ExifTool and FFmpeg run as external processes.
+ClearMeta is a local, offline command-line tool that removes personal metadata from images, video, and audio without re-encoding them, then verifies the result. It is written in Python 3.11+ with no runtime Python dependencies. ExifTool and FFmpeg run as external processes.
 
 Maintainer notes may exist in `interno/` (Portuguese, git-ignored, main checkout only). If that folder is present, read `interno/HANDOFF.md` and `interno/PROGRESSO.md` before starting, and update `PROGRESSO.md` when you finish a task. Never copy its contents into public files.
 

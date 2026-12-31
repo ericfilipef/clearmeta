@@ -12,6 +12,9 @@ _GAIN_MAP = re.compile(
 )
 _BLOCK = 1 << 20
 _OVERLAP = 128
+_CREDENTIAL_TAGS = frozenset(
+    {"provenance", "contentcredentials", "c2pamanifest", "digitalsignature"}
+)
 
 
 def _scan(path: Path, *needles: re.Pattern[bytes] | bytes) -> set[int]:
@@ -28,14 +31,24 @@ def _scan(path: Path, *needles: re.Pattern[bytes] | bytes) -> set[int]:
     return found
 
 
+def sidecar_paths(path: Path) -> tuple[Path, Path]:
+    return path.with_suffix(".c2pa"), path.with_name(path.name + ".c2pa")
+
+
+def credential_indicator(name: str) -> bool:
+    group, _, tag = name.partition(":")
+    return (
+        group.startswith(("JUMBF", "C2PA")) or re.sub(r"[ _-]", "", tag.lower()) in _CREDENTIAL_TAGS
+    )
+
+
 def has_c2pa(path: Path) -> bool:
     """An embedded manifest, wherever it is. Presence only: signatures are not validated."""
     return bool(_scan(path, _JUMBF, _C2PA_UUID))
 
 
 def has_sidecar(path: Path) -> bool:
-    sidecars = (path.with_suffix(".c2pa"), path.with_name(path.name + ".c2pa"))
-    return any(sidecar.exists() for sidecar in sidecars)
+    return any(sidecar.exists() for sidecar in sidecar_paths(path))
 
 
 def has_gain_map(path: Path, format_: str, tags: Iterable[tuple[str, str]]) -> bool:

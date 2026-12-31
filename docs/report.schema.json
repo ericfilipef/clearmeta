@@ -29,6 +29,14 @@
         "removed": { "type": "array", "items": { "$ref": "#/$defs/tag" } },
         "kept": { "type": "array", "items": { "$ref": "#/$defs/tag" } },
         "remaining": { "type": "array", "items": { "$ref": "#/$defs/tag" } },
+        "comparison": {
+          "type": "object",
+          "required": ["removed", "kept"],
+          "properties": {
+            "removed": { "type": "array", "items": { "$ref": "#/$defs/tag" } },
+            "kept": { "type": "array", "items": { "$ref": "#/$defs/tag" } }
+          }
+        },
         "warnings": { "type": "array", "items": { "type": "string" } },
         "verification": {
           "type": ["object", "null"],

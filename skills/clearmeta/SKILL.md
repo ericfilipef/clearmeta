@@ -1,6 +1,6 @@
 ---
 name: clearmeta
-description: Remove personal metadata (GPS location, device, author details, dates) from photos and videos with the ClearMeta command-line tool, without re-encoding, and verify the result. Use when the user wants to clean, anonymise or check the metadata of images or videos before sharing them.
+description: Remove personal metadata from images, video, and audio with the ClearMeta command-line tool without re-encoding. Use when the user wants to clean or verify metadata before sharing media files.
 ---
 
 # ClearMeta
@@ -27,7 +27,7 @@ Profiles (`-p`): `location` removes GPS and previews; `standard` (default) also 
 | 5 | A file was blocked or is not supported | The reason; nothing was written for it |
 | 6 | Delivered, but some metadata remains | The `remaining` entries, so the user can decide |
 
-Read `status` and `reason` per file in the JSON. Never describe a `partial` file as fully clean.
+Read `status` and `reason` per file in the JSON. Use `comparison` for observed removals and preserved tags, and `remaining` for unresolved metadata. Never describe a `partial` file as fully clean.
 
 ## Rules
 
@@ -36,4 +36,4 @@ Read `status` and `reason` per file in the JSON. Never describe a `partial` file
 - Do not work around a block.
 - `hdr_gain_map` means cleaning would lose HDR rendering. Use `--allow-hdr-change` only if the user accepts that.
 - Do not write your own metadata-removal scripts or call ExifTool/FFmpeg to clean files yourself.
-- Verification confirms the media streams are identical. Do not claim more than that.
+- Report the checks that ran for each file and their results.

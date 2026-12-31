@@ -8,6 +8,7 @@
 - Groups that can contain file-defined keys use a placeholder such as `PNG:(custom key)` in the `tag` field. `inspect --show-values` also reveals the key names.
 - Free-text technical values, such as ICC descriptions, are hidden by default. Tool warnings describe the failed operation without including raw diagnostics.
 - `inspect` reports `removed` and `kept` as the `standard` profile would treat them. A `reason` there tells why `clean` would block the file.
+- Successful `clean` and `verify` results can include `comparison`. Its `removed` entries are targeted tag instances absent from the output, and `kept` entries are profile-preserved instances found with the same name and value. `remaining` lists output tags that the profile targets. The comparison uses the readers' tag names and values, so a rewritten key or value can appear as a disappearance even if equivalent information survives elsewhere. It uses the same redaction as the top-level fields.
 - File paths appear in the report.
 
 New fields may appear within schema version 1. Removing a field or changing its meaning requires version 2.

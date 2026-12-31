@@ -330,7 +330,7 @@ def _signer() -> "c2pa.Signer":
     )
 
 
-def signed(out: Path) -> None:
+def sign(mime: str, source: Path, target: Path) -> None:
     manifest = json.dumps(
         {
             "claim_generator_info": [{"name": "clearmeta-fixtures", "version": "1"}],
@@ -344,10 +344,14 @@ def signed(out: Path) -> None:
             ],
         }
     )
-    signer = _signer()
+    with open(source, "rb") as src, open(target, "w+b") as dst:
+        c2pa.Builder(manifest).sign(_signer(), mime, src, dst)
+
+
+def signed(out: Path) -> None:
     sources = {
-        "jpg": ("image/jpeg", out / "raw" / "a.jpg"),
-        "png": ("image/png", out / "raw" / "a.png"),
+        "jpg": ("image/jpeg", out / "photo.jpg"),
+        "png": ("image/png", out / "photo.png"),
         "mp4": ("video/mp4", out / "clip.mp4"),
         "mov": ("video/quicktime", out / "clip.mov"),
         # The signer moves the offsets of an added Exif item twice, so this one has no Exif.
@@ -364,8 +368,7 @@ def signed(out: Path) -> None:
         },
     }
     for ext, (mime, source) in sources.items():
-        with open(source, "rb") as src, open(out / f"signed.{ext}", "w+b") as dst:
-            c2pa.Builder(manifest).sign(signer, mime, src, dst)
+        sign(mime, source, out / f"signed.{ext}")
 
 
 def generate(out: Path) -> None:

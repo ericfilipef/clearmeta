@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from clearmeta import structure, tools, verify
-from clearmeta.analysis import Analysis, analyse, split
+from clearmeta.analysis import Analysis, analyse, compare, split
 from clearmeta.backends import avi, exiftool, ffmpeg
 from clearmeta.backends import clean as backend
 from clearmeta.detect import EXTENSIONS, detect
@@ -203,6 +203,7 @@ def _write(
         return
     suffix = _SUFFIXES.get(found.format, f".{found.format}")
     temporary = destination.parent / f".clearmeta-{secrets.token_hex(8)}{suffix}"
+    produced = found
     try:
         if result.removed:
             backend.write(source, temporary, found, options.profile)
@@ -210,16 +211,21 @@ def _write(
             result.checks = verify.media(
                 source, temporary, found, produced, options.profile, deep=options.deep
             )
-            if not all(check.passed for check in result.checks):
-                result.status, result.reason = Status.FAILED, "verification_failed"
-                return
-            if lost := verify.dropped(found, produced, options.profile):
-                result.warnings.append(f"Could not keep: {', '.join(lost)}")
             result.remaining, _ = split(produced.tags, options.profile)
             result.status = Status.PARTIAL if result.remaining else Status.CLEANED
         else:
             shutil.copyfile(source, temporary)
             result.status = Status.UNCHANGED
+            result.checks = [verify.copied(source, temporary)]
+            if options.deep and result.checks[0].passed:
+                result.checks.extend(
+                    verify.media(source, temporary, found, produced, options.profile, deep=True)
+                )
+        if not all(check.passed for check in result.checks):
+            result.status, result.reason = Status.FAILED, "verification_failed"
+            return
+        if result.removed and (lost := verify.dropped(found, produced, options.profile)):
+            result.warnings.append(f"Could not keep: {', '.join(lost)}")
         try:
             after = source.stat()
         except FileNotFoundError:
@@ -245,6 +251,7 @@ def _write(
             result.warnings.append("Use --overwrite to replace an earlier output.")
             return
         result.output = str(destination)
+        result.comparison = compare(found, produced, options.profile)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -313,6 +320,8 @@ def verify_pair(
         result.status, result.reason = Status.FAILED, "verification_failed"
     elif remaining:
         result.status = Status.PARTIAL
+    if result.status != Status.FAILED:
+        result.comparison = compare(source, produced, profile)
     return result
 
 
@@ -346,7 +355,7 @@ def _check_ffmpeg() -> Dependency:
     except tools.ToolError as error:
         return Dependency("ffmpeg", False, str(error))
     words = set(muxers.split())
-    needed = ("framehash", "framemd5", "matroska", "webm")
+    needed = ("framehash", "framemd5", "matroska", "webm", "mp3", "wav", "adts", "flac")
     if missing := [name for name in needed if name not in words]:
         detail = f"{program} lacks {', '.join(missing)}; install a full build"
         return Dependency("ffmpeg", False, detail)

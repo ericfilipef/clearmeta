@@ -5,7 +5,7 @@
 
 **Clean. Simple. Private.**
 
-O ClearMeta remove metadados pessoais de imagens e vídeos sem recodificar e verifica a cópia limpa. Roda localmente, preserva o original e oferece JSON para scripts e agentes de código.
+O ClearMeta remove metadados pessoais de imagens, vídeos e áudios sem recodificar e verifica a cópia limpa. Roda localmente, preserva o original e oferece JSON para scripts e agentes de código.
 
 [English](README.md)
 
@@ -55,13 +55,14 @@ Os perfis preservam metadados técnicos, direitos e rótulos de conteúdo sinté
 | Resultado nas amostras do Windows | Formatos |
 |---|---|
 | Limpos e verificados | JPEG, PNG, APNG, WebP, TIFF, HEIC, AVIF, GIF, MP4, M4V, MOV, AVI |
+| Áudios limpos e verificados | MP3, WAV, AAC (ADTS), FLAC, M4A |
 | Verificados com remanescentes nas amostras principais | MKV e WebM com trilhas de legenda ou anexos |
 
 O resultado depende do conteúdo de cada arquivo. Consulte os [casos testados e suas limitações](docs/formats.md).
 
 ## Como a qualidade é verificada
 
-O ClearMeta compara hashes de dados de imagem quando disponíveis, perfis de cor e propriedades preservadas. GIF e APNG passam por uma comparação dos quadros decodificados. Em vídeo, as verificações comparam hashes de pacotes, temporização e propriedades dos fluxos. `--deep` acrescenta a comparação da mídia decodificada quando ela é opcional. [Detalhes da verificação](docs/quality-verification.md)
+O ClearMeta compara hashes dos dados de imagem, perfis de cor e propriedades de apresentação. Em vídeo e áudio, compara pacotes, temporização e propriedades dos fluxos. A limpeza de áudio também compara o sinal decodificado. `--deep` acrescenta a comparação da mídia decodificada quando ela é opcional. [Detalhes da verificação](docs/quality-verification.md)
 
 ## Pastas e automação
 
@@ -88,7 +89,7 @@ O ClearMeta disponibiliza uma [skill](skills/clearmeta/SKILL.md) e um fluxo pela
 |---|---|
 | [ExifTool](https://exiftool.org/) | Para inspecionar ou editar tags específicas diretamente. |
 | [FFmpeg](https://ffmpeg.org/ffmpeg.html#Streamcopy) | Para controlar fluxos, contêineres ou a remontagem de mídia. |
-| [MAT2](https://github.com/jvoisin/mat2/blob/main/doc/mat2.1) | Para lidar também com formatos de documentos ou áudio. |
+| [MAT2](https://github.com/jvoisin/mat2/blob/main/doc/mat2.1) | Para lidar também com formatos de documentos. |
 
 Referências conferidas em 30/12/2026.
 

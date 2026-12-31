@@ -72,7 +72,7 @@ def _file(result: FileResult, show_values: bool) -> dict[str, Any]:
         {"name": c.name, "passed": c.passed, "before": c.before, "after": c.after}
         for c in result.checks
     ]
-    return {
+    rendered = {
         "source": result.source,
         "output": result.output,
         "format": result.format,
@@ -86,6 +86,12 @@ def _file(result: FileResult, show_values: bool) -> dict[str, Any]:
         if checks
         else None,
     }
+    if result.comparison is not None:
+        rendered["comparison"] = {
+            "removed": _tags(result.comparison.removed, show_values, result.format),
+            "kept": _tags(result.comparison.kept, show_values, result.format),
+        }
+    return rendered
 
 
 def build(

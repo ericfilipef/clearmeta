@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from clearmeta import core, profiles, tools
+from clearmeta import core, profiles, report, tools
 from clearmeta.backends import exiftool
 from clearmeta.model import Status
 
@@ -98,6 +98,19 @@ def test_leftover_metadata_is_partial(fixtures: Path, tmp_path: Path) -> None:
     result = core.verify_pair(fixtures / "photo.jpg", copy, profiles.load("strict"))
     assert result.status == Status.PARTIAL
     assert [tag.name for tag in result.remaining] == ["IFD0:Make"]
+    assert result.comparison is not None
+    assert "IFD0:Make" not in {tag.name for tag in result.comparison.removed}
+    assert "IFD0:Model" in {tag.name for tag in result.comparison.removed}
+    assert "IFD0:Orientation" in {tag.name for tag in result.comparison.kept}
+    comparison = report.build("verify", [result], profile="strict")["files"][0]["comparison"]
+    sensitive = next(tag for tag in comparison["removed"] if tag["tag"] == "IFD0:Model")
+    assert sensitive["value"] is None and sensitive["redacted"]
+
+
+def test_copy_with_credentials_fails(fixtures: Path, tmp_path: Path) -> None:
+    copy = tmp_path / "signed.jpg"
+    shutil.copyfile(fixtures / "signed.jpg", copy)
+    assert failed_checks(fixtures / "signed.jpg", copy) == {"credentials_removed"}
 
 
 def test_check_that_cannot_run_fails(

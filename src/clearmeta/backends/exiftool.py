@@ -143,6 +143,10 @@ def read(path: Path, *, png: bool = False) -> Metadata:
             raise CorruptInput(read_error)
         if family == "ExifTool" and tag == "Warning":
             warnings.append("ExifTool reported a warning while reading metadata.")
-        elif group not in _SKIPPED_GROUPS and text != _ZERO_DATE:
+        elif (
+            group not in _SKIPPED_GROUPS
+            and (group, tag) != ("File", "CurrentIPTCDigest")
+            and text != _ZERO_DATE
+        ):
             tags.append((f"{group}:{tag}", text))
     return Metadata(tags, warnings)
