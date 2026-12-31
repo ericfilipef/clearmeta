@@ -41,8 +41,8 @@ def write(source: Path, target: Path, found: Analysis, profile: Profile) -> None
                 _exiftool(copy, target, found, profile)
         else:
             _exiftool(source, target, found, profile)
-        if blank:
-            bmff.neutralise(target)
+        if found.format in bmff.FORMATS:
+            bmff.neutralise(target, credentials_only=not blank)
 
 
 def _exiftool(source: Path, target: Path, found: Analysis, profile: Profile) -> None:
@@ -65,6 +65,8 @@ def _exiftool(source: Path, target: Path, found: Analysis, profile: Profile) -> 
         args += ["-Keys:All=", *(["-tagsfromfile", "@", *restore] if restore else [])]
     if any(t.name == "Structure:JPEGTrailer" for t in removed):
         args.append("-trailer:all=")  # appended video or data, e.g. a motion photo
+    if any(t.privacy == C.PROVENANCE for t in removed):
+        args.append("-JUMBF:all=")
     args.append("-XMPToolkit=")
     # TIFF keeps several IFD tags through -all=, so each target is also named.
     args += [
@@ -99,7 +101,10 @@ def _write_copy(args: list[str], source: Path, target: Path) -> None:
         )
 
 
+_NOT_WRITABLE = ("Structure", "File", "ICC", "JUMBF", "CBOR", "C2PA", "JSON", "Jpeg2000")
+
+
 def _writable(name: str) -> bool:
     """Leave out what our own scanners report and what ExifTool only derives."""
     group = name.partition(":")[0]
-    return not group.startswith(("Structure", "File", "ICC")) or name == "File:Comment"
+    return not group.startswith(_NOT_WRITABLE) or name == "File:Comment"

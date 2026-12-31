@@ -15,13 +15,9 @@ _TOP = frozenset(
     b"ftyp moov mdat free skip wide uuid meta pdin moof mfra sidx styp prft pnot PICT junk".split()
 )
 _CONTAINERS = frozenset((b"moov", b"trak", b"mdia", b"minf", b"udta", b"meta"))
-# XMP and C2PA have their own readers.
-_KNOWN_UUIDS = frozenset(
-    (
-        bytes.fromhex("be7acfcb97a942e89c71999491e3afac"),
-        bytes.fromhex("d8fec3d61b0e483c92975828877ec481"),
-    )
-)
+_XMP_UUID = bytes.fromhex("be7acfcb97a942e89c71999491e3afac")  # has its own reader
+_C2PA_UUID = bytes.fromhex("d8fec3d61b0e483c92975828877ec481")
+_C2PA_BOX = "ContentCredentials"
 _CHUNK = 1 << 20
 
 
@@ -61,8 +57,10 @@ def _walk(stream: BinaryIO, start: int, end: int, depth: int) -> Iterator[Box]:
                 yield Box(position, header, size, "BoxFree")
         elif kind == b"uuid":
             stream.seek(body)
-            if stream.read(16) not in _KNOWN_UUIDS:
-                yield Box(position, header, size, "BoxUUID")
+            uuid = stream.read(16)
+            if uuid != _XMP_UUID:
+                label = _C2PA_BOX if uuid == _C2PA_UUID else "BoxUUID"
+                yield Box(position, header, size, label)
         elif depth == 0 and kind not in _TOP:
             yield Box(position, header, size, "BoxUnknown")
         elif kind in _CONTAINERS and depth < 6:
@@ -82,9 +80,9 @@ def foreign(path: Path) -> list[Box]:
         return list(_walk(stream, 0, path.stat().st_size, 0))
 
 
-def neutralise(path: Path) -> None:
+def neutralise(path: Path, *, credentials_only: bool = False) -> None:
     """Turn foreign boxes into empty padding. Only call on a temporary copy."""
-    boxes = foreign(path)
+    boxes = [box for box in foreign(path) if not credentials_only or box.label == _C2PA_BOX]
     with open(path, "r+b") as stream:
         for box in boxes:
             if not box.size:

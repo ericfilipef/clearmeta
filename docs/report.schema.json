@@ -58,7 +58,7 @@
       "properties": {
         "tag": { "type": "string" },
         "class": {
-          "enum": ["location", "device", "personal", "time", "software", "descriptive", "preview", "unknown", "technical", "rights", "synthetic"]
+          "enum": ["location", "device", "personal", "time", "software", "descriptive", "preview", "unknown", "technical", "rights", "synthetic", "provenance"]
         },
         "value": { "type": ["string", "null"] },
         "redacted": { "type": "boolean" }

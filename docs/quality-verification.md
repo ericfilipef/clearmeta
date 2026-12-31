@@ -10,6 +10,7 @@ ClearMeta writes the cleaned copy to a temporary path. It publishes the file aft
 | `timeline` | FFmpeg packet hashes, timestamps, durations, and sizes as reported by its demuxer |
 | `properties` | Relevant stream properties, including codec, dimensions, color information, channel layout, language, and disposition |
 | `chapters` | Chapter timing when the selected profile preserves descriptive metadata |
+| `credentials_removed` | Absence of Content Credentials (C2PA) in the copy, when the original has them |
 | `preserved_metadata` | Required rendering, rights, and synthetic-content metadata |
 
 These are checks of selected properties and media data. Absolute timestamp origin and data inside opaque attachments or streams are outside their coverage. Use `verify ORIGINAL COPY --profile NAME --json` to run the checks independently. A `partial` result means the media passed the checks and metadata targeted by the profile remains.

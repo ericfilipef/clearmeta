@@ -11,9 +11,11 @@ ClearMeta processes local files with ExifTool and FFmpeg. It uses fixed tool arg
 
 ## Provenance and protected content
 
-Cleaning blocks detected C2PA. The detector looks for embedded manifests, recognized references, and adjacent sidecars. Its result concerns the presence of provenance information. Authenticity validation is outside the scope of the detector.
+Every profile removes embedded Content Credentials (C2PA) and recognized references to them. A manifest is bound to the bytes it signed, so one left in a rewritten file would no longer match. If any credential remains in the copy, verification fails and no output is delivered.
 
-Profiles protect rights and synthetic-content metadata. A gain map can also block cleaning because removing it can change HDR rendering. `--allow-hdr-change` changes only how gain maps are handled.
+Removal discards everything inside the manifest, including authorship and AI-generation statements. The copy can no longer prove its origin. Keep the original, which ClearMeta does not change. An adjacent `.c2pa` sidecar stays where it is, is not copied, and produces a warning. Signatures are not validated.
+
+Profiles protect rights and synthetic-content metadata stored outside the manifest. A gain map can also block cleaning because removing it can change HDR rendering. `--allow-hdr-change` changes only how gain maps are handled.
 
 ## Report a problem
 

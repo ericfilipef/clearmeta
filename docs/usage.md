@@ -43,7 +43,7 @@ Use `--overwrite` only to replace earlier outputs. The command validates a clean
 
 - `cleaned` means the media checks passed and the reader found no remaining tags targeted by the profile.
 - `partial` means the media checks passed but some targeted data remains.
-- `blocked` means a protection such as detected C2PA or a gain map prevented cleaning.
+- `blocked` means a protection, such as the one for HDR gain maps, prevented cleaning.
 - `failed` means cleaning or verification could not complete successfully.
 - `unsupported` means the tool could not identify a supported input format.
 

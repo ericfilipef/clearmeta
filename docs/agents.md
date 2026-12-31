@@ -16,6 +16,6 @@ Example request: “Run ClearMeta on the JPEGs in `photos`. Use standard, write 
 
 ## Read the result
 
-Use `--json` when automating a batch. Read each file's `status`, `reason`, `remaining`, and `verification` before summarizing the outcome. Keep values hidden in shared reports. A blocked input requires a separate user decision about how to handle the original, with provenance intact.
+Use `--json` when automating a batch. Read each file's `status`, `reason`, `remaining`, and `verification` before summarizing the outcome. Keep values hidden in shared reports. A blocked input requires a separate user decision about how to handle the original. Tell the user when `removed` contains the `provenance` class: the copy no longer carries Content Credentials.
 
 ClearMeta is not affiliated with or endorsed by Anthropic or OpenAI.

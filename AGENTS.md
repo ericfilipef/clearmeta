@@ -16,7 +16,7 @@ Maintainer notes may exist in `interno/` (Portuguese, git-ignored, main checkout
 | `src/clearmeta/core.py` | `inspect`, `clean` and `verify` pipeline |
 | `src/clearmeta/tools.py` | The only module allowed to use `subprocess` |
 | `src/clearmeta/classify.py`, `profiles.py` | Privacy classes and profiles |
-| `src/clearmeta/provenance.py` | C2PA and synthetic-content detection |
+| `src/clearmeta/provenance.py` | C2PA and HDR gain map detection |
 | `src/clearmeta/verify.py` | Media and residual-metadata checks |
 | `src/clearmeta/report.py` | JSON output and redaction |
 | `src/clearmeta/backends/` | ExifTool, FFmpeg and AVI writers |
@@ -41,7 +41,7 @@ uv run clearmeta doctor            # check external tools
 1. Never modify a source file. Write to a temporary file, verify it, then rename it.
 2. Never deliver output that failed a media check. A check that could not run counts as failed.
 3. Never re-encode media.
-4. Never remove, alter or work around C2PA, Content Credentials, watermarks or synthetic-content labels. Block the file instead.
+4. Never remove, alter or work around watermarks or synthetic-content labels stored outside Content Credentials (C2PA). Every profile removes C2PA; never deliver a rewritten file that still carries a manifest.
 5. Never print or log sensitive values unless the user passed `--show-values`.
 6. No network access, telemetry or shell execution. Pass arguments as lists and use absolute paths.
 7. No new runtime dependency without maintainer approval.

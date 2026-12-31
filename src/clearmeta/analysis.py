@@ -7,6 +7,7 @@ from pathlib import Path
 from clearmeta import provenance, structure
 from clearmeta.backends import exiftool, ffmpeg
 from clearmeta.classify import classify
+from clearmeta.model import PrivacyClass as C
 from clearmeta.model import Tag
 from clearmeta.profiles import Profile
 
@@ -40,13 +41,22 @@ def analyse(path: Path, format_: str) -> Analysis:
         # Telemetry tracks cannot be removed and often hold GPS: always say they are there.
         if any(name.endswith(":MetaFormat") for name, _ in metadata.tags):
             raw.append(("Structure:TimedMetadataTrack", ""))
-    block = None
-    if provenance.has_c2pa(path, raw):
-        block = "provenance_present"
-    elif provenance.has_gain_map(path, format_, raw):
-        block = "hdr_gain_map"
-    tags = [Tag(name, value, classify(name, value)) for name, value in raw]
-    return Analysis(format_, tags, metadata.warnings, layout.animated, block)
+    # Found in the bytes, so a manifest that ExifTool cannot parse or remove is still noticed.
+    if "Structure:ContentCredentials" not in layout.unknown and provenance.has_c2pa(path):
+        raw.append(("Structure:ContentCredentials", ""))
+    warnings = list(metadata.warnings)
+    if provenance.has_sidecar(path):
+        warnings.append("The .c2pa sidecar next to this file is not copied to a cleaned output.")
+    block = "hdr_gain_map" if provenance.has_gain_map(path, format_, raw) else None
+    # Next to an Exif thumbnail, IFD1 describes that thumbnail and goes away with it.
+    thumbnail = format_ == "jpeg" and any(name == "IFD1:ThumbnailImage" for name, _ in raw)
+    tags = []
+    for name, value in raw:
+        privacy = classify(name, value)
+        if thumbnail and name.startswith("IFD1:") and privacy == C.TECHNICAL:
+            privacy = C.PREVIEW
+        tags.append(Tag(name, value, privacy))
+    return Analysis(format_, tags, warnings, layout.animated, block)
 
 
 def split(tags: Sequence[Tag], profile: Profile) -> tuple[list[Tag], list[Tag]]:

@@ -8,6 +8,6 @@ Use GitHub's private vulnerability reporting under the repository's **Security**
 
 Include the ClearMeta version, operating system, ExifTool and FFmpeg versions, file format, and a description of the behavior. Use a synthetic or properly licensed reproduction. Redact paths and metadata values before sharing any output.
 
-Reports are welcome for unintended modification of originals, bypasses of provenance protection, unsafe file handling, and cases where ClearMeta exposes sensitive metadata or marks an output clean while it still contains data targeted by the selected profile.
+Reports are welcome for unintended modification of originals, Content Credentials left in a cleaned file, unsafe file handling, and cases where ClearMeta exposes sensitive metadata or marks an output clean while it still contains data targeted by the selected profile.
 
 The target for a first acknowledgement is seven days.

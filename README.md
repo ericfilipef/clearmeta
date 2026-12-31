@@ -95,7 +95,7 @@ References checked on 2026-12-30.
 ## Security and limitations
 
 - Processing is offline. Reports include file paths, even when tag values are hidden.
-- Cleaning blocks files with detected Content Credentials (C2PA). Synthetic-content labels are preserved. [Security model](docs/security-model.md)
+- Cleaning removes embedded Content Credentials (C2PA) with every profile, including any AI-generation statement inside them. The copy can no longer prove its origin; the original keeps its credentials. Synthetic-content labels stored elsewhere are preserved. [Security model](docs/security-model.md)
 - Subtitles, attachments, timed data, and material embedded in media may remain. Review `partial` results before sharing a file.
 - HDR gain maps can block cleaning. `--allow-hdr-change` can change how an image displays.
 - The tests use synthetic fixtures. Camera-specific metadata and real-world variants may behave differently.

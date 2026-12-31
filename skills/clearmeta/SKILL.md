@@ -14,7 +14,7 @@ ClearMeta runs locally and offline. It writes cleaned copies; it never changes a
 3. `clearmeta clean PATH --dry-run --json` — show what would be removed and kept.
 4. `clearmeta clean PATH -o DIR --json` — write the cleaned copies (default `./clearmeta-output/`).
 
-Profiles (`-p`): `location` removes GPS and previews; `standard` (default) also removes device, personal, date, software and unknown data; `strict` also removes titles and descriptions. Copyright, author, licence and synthetic-content labels are always kept.
+Profiles (`-p`): `location` removes GPS and previews; `standard` (default) also removes device, personal (including AI prompts and generation parameters), date, software and unknown data; `strict` also removes titles and descriptions. Every profile removes Content Credentials (C2PA). Copyright, author, licence and synthetic-content labels stored elsewhere are always kept.
 
 ## Exit codes
 
@@ -32,7 +32,8 @@ Read `status` and `reason` per file in the JSON. Never describe a `partial` file
 ## Rules
 
 - Do not pass `--show-values` unless the user asks to see the values.
-- Do not work around a block. `provenance_present` means the file carries Content Credentials (C2PA); removing them is out of scope.
+- If `removed` contains the `provenance` class, tell the user: the copy loses its Content Credentials (C2PA), including any proof of origin or AI-generation statement. The original keeps them.
+- Do not work around a block.
 - `hdr_gain_map` means cleaning would lose HDR rendering. Use `--allow-hdr-change` only if the user accepts that.
 - Do not write your own metadata-removal scripts or call ExifTool/FFmpeg to clean files yourself.
 - Verification confirms the media streams are identical. Do not claim more than that.

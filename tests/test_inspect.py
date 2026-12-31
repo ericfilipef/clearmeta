@@ -10,6 +10,7 @@ from clearmeta import core
 from clearmeta.cli import main
 from clearmeta.model import PrivacyClass as C
 from clearmeta.model import Status
+from clearmeta.profiles import BUILTIN
 
 pytestmark = pytest.mark.integration
 
@@ -58,8 +59,10 @@ def test_unknown_structure_is_reported(fixtures: Path, name: str) -> None:
 
 
 @pytest.mark.parametrize("name", ["signed.jpg", "signed.png", "signed.mp4"])
-def test_signed_file_is_flagged(fixtures: Path, name: str) -> None:
-    assert core.inspect([fixtures / name])[0].reason == "provenance_present"
+def test_signed_file_lists_credentials_for_removal(fixtures: Path, name: str) -> None:
+    result = core.inspect([fixtures / name], profile=BUILTIN["location"])[0]
+    assert result.reason is None
+    assert "Structure:ContentCredentials" in {tag.name for tag in result.removed}
 
 
 def test_c2pa_box_remote_reference_and_sidecar(fixtures: Path, tmp_path: Path) -> None:
@@ -83,8 +86,17 @@ def test_c2pa_box_remote_reference_and_sidecar(fixtures: Path, tmp_path: Path) -
     sidecar = tmp_path / "side.jpg"
     shutil.copy(fixtures / "raw" / "a.jpg", sidecar)
     (tmp_path / "side.c2pa").write_bytes(b"x")
-    for path in (box, remote, sidecar):
-        assert core.inspect([path])[0].reason == "provenance_present", path.name
+    options = core.Options(BUILTIN["location"])
+    for path in (box, remote):
+        assert C.PROVENANCE in {t.privacy for t in core.inspect([path])[0].removed}, path.name
+        result = core.clean([path], tmp_path / "out", options)[0]
+        assert result.status == Status.CLEANED, (path.name, result)
+        cleaned = Path(result.output or "").read_bytes()
+        assert uuid not in cleaned and b"m.c2pa" not in cleaned
+    result = core.clean([sidecar], tmp_path / "out", options)[0]
+    assert any(".c2pa sidecar" in warning for warning in result.warnings)
+    assert (tmp_path / "side.c2pa").read_bytes() == b"x"
+    assert not (tmp_path / "out" / "side.c2pa").exists()
 
 
 def test_gain_map_is_flagged(fixtures: Path) -> None:

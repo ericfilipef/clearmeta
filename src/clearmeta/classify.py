@@ -48,7 +48,9 @@ _TECHNICAL = frozenset(
 
 # First match wins: CreatorTool is software, Creator is rights.
 _RULES: tuple[tuple[str, C], ...] = (
-    (r"(?i:DigitalSourceType|^Parameters$|^Prompt$)", C.SYNTHETIC),
+    (r"(?i:DigitalSourceType)", C.SYNTHETIC),
+    # What an image generator was asked for: typed by someone, and often holds local paths.
+    (r"(?i:^(Parameters|Prompt|Workflow)$)", C.PERSONAL),
     (r"GPS|Location|^City$|State|Country|Sublocation|Province", C.LOCATION),
     (r"Thumbnail|Preview|^MPImage\d+$", C.PREVIEW),
     (
@@ -90,13 +92,19 @@ _GENERIC_HANDLERS = frozenset(
     ("VideoHandler", "SoundHandler", "SubtitleHandler", "DataHandler", "Core Media Video",
      "Core Media Audio", "Apple Video Media Handler", "Apple Sound Media Handler", "")
 )  # fmt: skip
-_PROVENANCE_GROUPS = ("JUMBF", "CBOR", "C2PA", "Jpeg2000")
+# ExifTool splits a C2PA manifest into these groups.
+_PROVENANCE_GROUPS = ("JUMBF", "CBOR", "C2PA", "JSON", "Jpeg2000")
 
 
 # Content that is not analysed and often holds GPS counts as location: every profile says so.
 _STRUCTURE = {
     "AVIDate": C.TIME,
     "Attachment": C.LOCATION,
+    "ContentCredentials": C.PROVENANCE,
+    "AVIChunk-C2PA": C.PROVENANCE,
+    "GIFApplication-C2PA_GIF\x01\x00\x00": C.PROVENANCE,
+    "PNGChunk-caBX": C.PROVENANCE,
+    "WebPChunk-C2PA": C.PROVENANCE,
     "DataTrack": C.LOCATION,
     "JPEGTrailer": C.LOCATION,
     "SubtitleTrack": C.LOCATION,
@@ -121,8 +129,8 @@ def classify(name: str, value: str) -> C:
     group, _, tag = name.partition(":")
     if group.startswith("ICC"):
         return C.TECHNICAL
-    if group.startswith(_PROVENANCE_GROUPS):
-        return C.SYNTHETIC
+    if group.startswith(_PROVENANCE_GROUPS) or name == "XMP-dcterms:Provenance":
+        return C.PROVENANCE
     if group == "Structure":
         return _STRUCTURE.get(tag, C.UNKNOWN)
     if group == "PNG" and png_header_name(tag):

@@ -25,6 +25,7 @@ _CLASSES = {
     b"ICRD": C.TIME,
     b"IDIT": C.TIME,
     b"ISFT": C.SOFTWARE,
+    b"C2PA": C.PROVENANCE,
 }
 # Chunks every AVI may carry. Anything else outside `movi` is reported and blanked.
 _STRUCTURAL = frozenset((b"avih", b"strh", b"strf", b"strd", b"indx", b"idx1", b"dmlh", b"vprp"))
@@ -88,7 +89,7 @@ def _walk(
                 privacy = C.TECHNICAL
             yield Chunk(position, kind, size, privacy, not in_info and kind == b"_PMX")
         elif kind != b"JUNK" and kind not in _STRUCTURAL:
-            yield Chunk(position, kind, size, C.UNKNOWN, True)
+            yield Chunk(position, kind, size, _CLASSES.get(kind, C.UNKNOWN), True)
         position += 8 + size + (size & 1)
     if depth == 0 and position < end:
         stream.seek(position)

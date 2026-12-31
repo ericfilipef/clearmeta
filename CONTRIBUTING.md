@@ -21,7 +21,7 @@ uv run mypy src
 
 Generate fixtures with Pillow, FFmpeg's synthetic sources, or the helpers in `tests/fixtures.py`. Include a synthetic canary and test both the cleanup and whether the media stays unchanged. Use the [format matrix](docs/formats.md) to record results that integration tests establish.
 
-When adding a tag rule, identify which format or metadata family defines the tag. Test how the rule treats similarly named free-form fields. Preserve rendering data, rights, provenance, and synthetic-content labels.
+When adding a tag rule, identify which format or metadata family defines the tag. Test how the rule treats similarly named free-form fields. Preserve rendering data, rights, and synthetic-content labels.
 
 ## Review
 

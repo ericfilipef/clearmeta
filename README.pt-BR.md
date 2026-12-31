@@ -95,7 +95,7 @@ Referências conferidas em 30/12/2026.
 ## Segurança e limitações
 
 - O processamento é offline. Os relatórios incluem caminhos de arquivos mesmo com os valores das tags ocultos.
-- A limpeza bloqueia arquivos nos quais detecta Content Credentials (C2PA). Rótulos de conteúdo sintético são preservados. [Modelo de segurança](docs/security-model.md)
+- A limpeza remove as Content Credentials (C2PA) embutidas em todos os perfis, inclusive a declaração de geração por IA que estiver dentro delas. A cópia deixa de comprovar a origem; o original mantém as credenciais. Rótulos de conteúdo sintético fora delas são preservados. [Modelo de segurança](docs/security-model.md)
 - Legendas, anexos, dados temporizados e material embutido na mídia podem permanecer. Revise resultados `partial` antes de compartilhar um arquivo.
 - Gain maps de HDR podem bloquear a limpeza. `--allow-hdr-change` pode mudar a aparência da imagem.
 - Os testes usam amostras sintéticas. Metadados específicos de câmeras e variantes de arquivos reais podem se comportar de outra forma.

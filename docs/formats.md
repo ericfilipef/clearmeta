@@ -16,6 +16,6 @@ These results describe synthetic fixtures exercised on Windows with ExifTool 13.
 | MKV, WebM | Verified with remnants | Main fixtures contain subtitles or attachments that remain in the output. |
 | AVI | Cleaned and verified | Recognized private RIFF blocks are handled on a copy. |
 
-Cases signed with C2PA are tested in JPEG, PNG, and MP4. Variants such as animated AVIF or WebP and Apple HEIC gain maps fall outside the tested cases above. Status is reported per file and profile.
+Removal of C2PA is tested in JPEG, PNG, WebP, TIFF, HEIC, AVIF, GIF, MP4, MOV, and AVI. Variants such as animated AVIF or WebP and Apple HEIC gain maps fall outside the tested cases above. Status is reported per file and profile.
 
 See [verification](quality-verification.md) for the comparison methods and [usage](usage.md) for commands.

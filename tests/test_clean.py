@@ -2,12 +2,15 @@
 
 import hashlib
 import shutil
+import struct
+import zlib
 from pathlib import Path
 
 import pytest
 from fixtures import IMAGES, canaries_in
 
 from clearmeta import core, profiles
+from clearmeta.backends import exiftool
 from clearmeta.model import FileResult, Status
 
 pytestmark = pytest.mark.integration
@@ -98,9 +101,6 @@ def test_second_clean_is_unchanged_and_verify_agrees(
 @pytest.mark.parametrize(
     ("name", "reason"),
     [
-        ("signed.jpg", "provenance_present"),
-        ("signed.png", "provenance_present"),
-        ("signed.mp4", "provenance_present"),
         ("ultrahdr.jpg", "hdr_gain_map"),
     ],
 )
@@ -110,6 +110,66 @@ def test_blocked_files_get_no_output(
     result = run(fixtures / name, tmp_path / "out")
     assert (result.status, result.reason, result.output) == (Status.BLOCKED, reason, None)
     assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("profile", ["location", "standard", "strict"])
+def test_exif_thumbnail_and_copied_dimensions(fixtures: Path, tmp_path: Path, profile: str) -> None:
+    source = tmp_path / "camera.jpg"
+    shutil.copy(fixtures / "signed.jpg", source)
+    written = exiftool.run(
+        [
+            "-overwrite_original", f"-ThumbnailImage<={fixtures / 'raw' / 'a.jpg'}",
+            "-IFD1:XResolution=72", "-ExifImageWidth=64", "-ExifImageHeight=48",
+            "-IFD0:YCbCrSubSampling#=2 2", str(source),
+        ]
+    )  # fmt: skip
+    assert written.returncode == 0
+    names = {tag.name for tag in core.inspect_file(source, profiles.load(profile)).removed}
+    assert {"IFD1:ThumbnailImage", "IFD1:XResolution"} <= names
+    result = run(source, tmp_path / "out", profile)
+    assert result.status == Status.CLEANED, describe(result)
+
+
+@pytest.mark.parametrize("profile", ["location", "standard", "strict"])
+@pytest.mark.parametrize(
+    "ext", ["jpg", "png", "mp4", "mov", "avi", "tif", "webp", "gif", "heic", "avif"]
+)
+def test_content_credentials_are_removed(
+    fixtures: Path, tmp_path: Path, ext: str, profile: str
+) -> None:
+    source = fixtures / f"signed.{ext}"
+    result = run(source, tmp_path, profile)
+    assert result.status == Status.CLEANED, describe(result)
+    assert any(c.name == "credentials_removed" and c.passed for c in result.checks)
+    assert not any("Structure:" in w for w in result.warnings), describe(result)
+    data = Path(result.output or "").read_bytes()
+    assert b"jumb" in source.read_bytes()
+    assert b"jumb" not in data and b"c2pa" not in data
+
+
+def test_credentials_left_behind_fail(
+    fixtures: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(core.backend, "write", lambda src, dst, *_: shutil.copyfile(src, dst))
+    result = run(fixtures / "signed.jpg", tmp_path)
+    assert (result.status, result.reason) == (Status.FAILED, "verification_failed")
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(("profile", "kept"), [("location", True), ("standard", False)])
+def test_generation_parameters(fixtures: Path, tmp_path: Path, profile: str, kept: bool) -> None:
+    data = (fixtures / "photo.png").read_bytes()
+    chunks = b""
+    for key in (b"prompt", b"workflow", b"parameters"):
+        body = b"tEXt" + key + b"\0CANARY-GEN"
+        chunks += struct.pack(">I", len(body) - 4) + body + struct.pack(">I", zlib.crc32(body))
+    source = tmp_path / "generated.png"
+    source.write_bytes(data[:33] + chunks + data[33:])  # right after IHDR
+    result = run(source, tmp_path / "out", profile)
+    assert result.status == Status.CLEANED, describe(result)
+    output = Path(result.output or "").read_bytes()
+    assert (b"CANARY-GEN" in output) == kept
+    assert b"trainedAlgorithmicMedia" in output, "the synthetic-content label must survive"
 
 
 def test_hdr_override(fixtures: Path, tmp_path: Path) -> None:

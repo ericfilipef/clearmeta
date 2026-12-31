@@ -20,7 +20,7 @@ def test_mixed_batch(fixtures: Path, tmp_path: Path, capsys: pytest.CaptureFixtu
     source = tmp_path / "in"
     (source / "sub").mkdir(parents=True)
     shutil.copy(fixtures / "photo.jpg", source / "good.jpg")
-    shutil.copy(fixtures / "signed.png", source / "sub" / "signed.png")
+    shutil.copy(fixtures / "ultrahdr.jpg", source / "sub" / "ultrahdr.jpg")
     (source / "broken.png").write_bytes(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
     out, report = tmp_path / "out", tmp_path / "report.json"
     code = main(["clean", str(source), "-r", "-o", str(out), "--json", "--report", str(report)])
@@ -34,7 +34,9 @@ def test_mixed_batch(fixtures: Path, tmp_path: Path, capsys: pytest.CaptureFixtu
     assert json.loads(report.read_text(encoding="utf-8")) == document
 
 
-@pytest.mark.parametrize(("name", "code"), [("photo.jpg", 0), ("signed.jpg", 5)])
+@pytest.mark.parametrize(
+    ("name", "code"), [("photo.jpg", 0), ("signed.jpg", 0), ("ultrahdr.jpg", 5)]
+)
 def test_exit_codes(fixtures: Path, tmp_path: Path, name: str, code: int) -> None:
     assert main(["clean", str(fixtures / name), "-o", str(tmp_path)]) == code
 

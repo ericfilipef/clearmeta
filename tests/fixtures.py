@@ -39,6 +39,7 @@ SENSITIVE = [
     "-XMP-dc:Title=CANARY-TITLE-5e6f",
     "-XMP-photoshop:City=CANARY-CITY-6f7a",
     "-Comment=CANARY-FILECOMMENT-7a8b",
+    "-PNG:Parameters=CANARY-AIPARAMS-8f9a",
     "-EXIF:GPSLatitude=12.5",
     "-EXIF:GPSLatitudeRef=N",
     "-EXIF:DateTimeOriginal=2020:01:02 03:04:05",
@@ -49,7 +50,6 @@ PRESERVED = [
     "-EXIF:Copyright=KEEP-COPYRIGHT",
     "-EXIF:Artist=KEEP-ARTIST",
     f"-XMP-iptcExt:DigitalSourceType={AI_SOURCE}",
-    "-PNG:Parameters=KEEP-AIPARAMS",
     "-XMP-dc:Rights=KEEP-RIGHTS",
 ]
 
@@ -349,6 +349,19 @@ def signed(out: Path) -> None:
         "jpg": ("image/jpeg", out / "raw" / "a.jpg"),
         "png": ("image/png", out / "raw" / "a.png"),
         "mp4": ("video/mp4", out / "clip.mp4"),
+        "mov": ("video/quicktime", out / "clip.mov"),
+        # The signer moves the offsets of an added Exif item twice, so this one has no Exif.
+        "heic": ("image/heic", out / "raw" / "a.heic"),
+        "avi": ("video/x-msvideo", out / "clip.avi"),
+        **{
+            e: (f"image/{t}", out / f"photo.{e}")
+            for e, t in (
+                ("tif", "tiff"),
+                ("webp", "webp"),
+                ("gif", "gif"),
+                ("avif", "avif"),
+            )
+        },
     }
     for ext, (mime, source) in sources.items():
         with open(source, "rb") as src, open(out / f"signed.{ext}", "w+b") as dst:

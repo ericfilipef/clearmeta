@@ -1,4 +1,4 @@
-"""Find Content Credentials (C2PA) and HDR gain maps: both block a clean."""
+"""Find Content Credentials (C2PA), which a clean removes, and HDR gain maps, which block it."""
 
 import re
 from collections.abc import Iterable
@@ -28,16 +28,14 @@ def _scan(path: Path, *needles: re.Pattern[bytes] | bytes) -> set[int]:
     return found
 
 
-def has_c2pa(path: Path, tags: Iterable[tuple[str, str]]) -> bool:
-    """Presence only: signatures are not validated."""
-    for name, _ in tags:
-        group = name.partition(":")[0]
-        if group.startswith(("JUMBF", "C2PA")) or name.endswith(":Provenance"):
-            return True
-    sidecars = (path.with_suffix(".c2pa"), path.with_name(path.name + ".c2pa"))
-    if any(sidecar.exists() for sidecar in sidecars):
-        return True
+def has_c2pa(path: Path) -> bool:
+    """An embedded manifest, wherever it is. Presence only: signatures are not validated."""
     return bool(_scan(path, _JUMBF, _C2PA_UUID))
+
+
+def has_sidecar(path: Path) -> bool:
+    sidecars = (path.with_suffix(".c2pa"), path.with_name(path.name + ".c2pa"))
+    return any(sidecar.exists() for sidecar in sidecars)
 
 
 def has_gain_map(path: Path, format_: str, tags: Iterable[tuple[str, str]]) -> bool:

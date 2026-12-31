@@ -3,7 +3,7 @@
 `--json` makes `inspect`, `clean` and `verify` print one JSON document on stdout. The schema is [report.schema.json](report.schema.json). Progress and errors go to stderr.
 
 - `status`: `cleaned`, `unchanged`, `partial`, `blocked`, `unsupported`, `failed`, `planned`.
-- `reason`: a stable code: `unsupported_format`, `provenance_present`, `hdr_gain_map`, `verification_failed`, `format_mismatch`, `corrupt_input`, `tool_error`, `io_error`, `output_exists`, `unsafe_destination`, `disk_full`, `source_changed`.
+- `reason`: a stable code: `unsupported_format`, `hdr_gain_map`, `verification_failed`, `format_mismatch`, `corrupt_input`, `tool_error`, `io_error`, `output_exists`, `unsafe_destination`, `disk_full`, `source_changed`.
 - Sensitive values are `null` with `"redacted": true`. `inspect --show-values` reveals them.
 - Groups that can contain file-defined keys use a placeholder such as `PNG:(custom key)` in the `tag` field. `inspect --show-values` also reveals the key names.
 - Free-text technical values, such as ICC descriptions, are hidden by default. Tool warnings describe the failed operation without including raw diagnostics.

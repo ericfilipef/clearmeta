@@ -26,10 +26,13 @@ class PrivacyClass(StrEnum):
     TECHNICAL = "technical"
     RIGHTS = "rights"
     SYNTHETIC = "synthetic"
+    PROVENANCE = "provenance"
 
 
 # A profile may never remove these.
 PROTECTED = frozenset({PrivacyClass.TECHNICAL, PrivacyClass.RIGHTS, PrivacyClass.SYNTHETIC})
+# Every profile removes these: a rewrite would leave Content Credentials that no longer match.
+ALWAYS_REMOVED = frozenset({PrivacyClass.PROVENANCE})
 
 
 @dataclass(frozen=True)

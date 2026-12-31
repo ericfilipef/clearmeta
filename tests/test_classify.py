@@ -26,7 +26,9 @@ from clearmeta.model import PrivacyClass as C
         ("XMP-dc:Title", "x", C.DESCRIPTIVE),
         ("IFD1:ThumbnailImage", "x", C.PREVIEW),
         ("XMP-iptcExt:DigitalSourceType", "x", C.SYNTHETIC),
-        ("PNG:Parameters", "x", C.SYNTHETIC),
+        ("PNG:Parameters", "x", C.PERSONAL),
+        ("PNG:Prompt", "x", C.PERSONAL),
+        ("PNG:Workflow", "x", C.PERSONAL),
         ("IFD0:Orientation", "1", C.TECHNICAL),
         ("ICC-header:ProfileDateTime", "x", C.TECHNICAL),
         ("Track1:HandlerDescription", "VideoHandler", C.TECHNICAL),
@@ -50,7 +52,7 @@ def test_builtin_profiles_never_remove_protected_classes() -> None:
 def test_user_profile(tmp_path: Path) -> None:
     path = tmp_path / "news.toml"
     path.write_text('name = "news"\nremove = ["location"]\n', encoding="utf-8")
-    assert profiles.load(str(path)).remove == {C.LOCATION}
+    assert profiles.load(str(path)).remove == {C.LOCATION, C.PROVENANCE}
 
 
 @pytest.mark.parametrize(

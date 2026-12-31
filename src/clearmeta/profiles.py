@@ -4,7 +4,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from clearmeta.model import PROTECTED
+from clearmeta.model import ALWAYS_REMOVED, PROTECTED
 from clearmeta.model import PrivacyClass as C
 
 
@@ -18,7 +18,7 @@ class Profile:
     remove: frozenset[C]
 
 
-_LOCATION = frozenset((C.LOCATION, C.PREVIEW))
+_LOCATION = ALWAYS_REMOVED | {C.LOCATION, C.PREVIEW}
 _STANDARD = _LOCATION | {C.DEVICE, C.PERSONAL, C.TIME, C.SOFTWARE, C.UNKNOWN}
 
 BUILTIN = {
@@ -52,4 +52,4 @@ def load(name_or_path: str) -> Profile:
         raise ProfileError(
             f"{path}: these classes are always kept: {', '.join(sorted(protected))}."
         )
-    return Profile(str(data.get("name", path.stem)), remove)
+    return Profile(str(data.get("name", path.stem)), remove | ALWAYS_REMOVED)

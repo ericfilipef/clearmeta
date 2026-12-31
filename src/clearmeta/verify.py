@@ -32,6 +32,8 @@ _VOLATILE = frozenset(
     DependentImage2EntryNumber FileType MIMEType
     """.split()
 )
+# Exif copies of facts that the image itself states and that are compared there.
+_EXIF_COPIES = ("ExifIFD:ExifImageWidth", "ExifIFD:ExifImageHeight", "IFD0:YCbCrSubSampling")
 _STREAM_PROPERTIES = (
     "codec_type", "codec_name", "profile", "width", "height", "sample_aspect_ratio",
     "display_aspect_ratio", "r_frame_rate", "avg_frame_rate", "pix_fmt", "color_range",
@@ -120,6 +122,8 @@ def _must_survive(tag: Tag, format_: str) -> bool:
     name = tag.name.partition(":")[2]
     if tag.name.startswith(("XMP-hdrgm", "XMP-HDRGainMap")):
         return False  # only reached when the user accepted losing HDR rendering
+    if tag.name in _EXIF_COPIES and format_ != "tiff":
+        return False
     if tag.privacy == C.TECHNICAL:
         # Video properties are compared through FFprobe.
         return format_ not in VIDEO and name not in _VOLATILE and not tag.name.startswith("MP")
@@ -178,5 +182,9 @@ def media(
             and tag.value != "Horizontal (normal)"
         ]
         lost = sorted(set(lost) | set(_missing(new_orientation, source.tags, format_)))
+    if any(t.privacy == C.PROVENANCE for t in source.tags):
+        # A manifest that outlives a rewrite would make the copy look tampered with.
+        gone = all(t.privacy != C.PROVENANCE for t in result.tags)
+        checks.append(Check("credentials_removed", gone))
     checks.append(Check("preserved_metadata", not lost, after=", ".join(lost) or None))
     return checks

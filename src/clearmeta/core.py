@@ -165,9 +165,7 @@ def clean_file(source: Path, destination: Path, root: Path, options: Options) ->
             str(source), Status.PLANNED, format_, removed=removed, kept=kept,
             warnings=found.warnings,
         )  # fmt: skip
-        if found.block == "provenance_present" or (
-            found.block == "hdr_gain_map" and not options.allow_hdr_change
-        ):
+        if found.block and not options.allow_hdr_change:
             result.status, result.reason = Status.BLOCKED, found.block
             return result
         if options.dry_run:
