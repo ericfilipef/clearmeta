@@ -2,6 +2,8 @@
 
 These results describe synthetic fixtures exercised on Windows with ExifTool 13.71 and the complete FFmpeg 9.0.2 Gyan build. Format recognition uses file contents. Directory discovery uses known file extensions.
 
+The Linux CI uses ExifTool 13.71 and FFmpeg 8.0.1. ExifTool 13.50, the version packaged by Ubuntu 26.04, cannot remove Content Credentials from GIF and fails some PNG and JPEG cases; ClearMeta then reports the file as failed and delivers no output.
+
 | Input | Main fixture | Conditions demonstrated in tests |
 |---|---|---|
 | JPG, JPEG | Cleaned and verified | Both extensions identify the same JPEG format. A JPEG gain map blocks cleaning by default. |

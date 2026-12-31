@@ -4,6 +4,10 @@ All notable changes are recorded here. The project follows [Semantic Versioning]
 
 ## [Unreleased]
 
+### Fixed
+
+- APNG verification with FFmpeg 8.0, which cannot decode files that carry metadata between frame chunks.
+
 ### Added
 
 - Lossless cleaning and verification for MP3, WAV, AAC in ADTS, FLAC, and M4A audio.

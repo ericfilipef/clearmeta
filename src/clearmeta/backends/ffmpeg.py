@@ -2,6 +2,7 @@
 
 import json
 import re
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -142,8 +143,28 @@ def packets(path: Path, format_: str) -> bytes:
     return _media_digest(args, path)
 
 
+def _without_text_chunks(path: Path, target: Path) -> None:
+    """Copy a PNG without its text and Exif chunks, which carry no pixels."""
+    with path.open("rb") as source, target.open("wb") as copy:
+        copy.write(source.read(8))
+        while header := source.read(8):
+            rest = source.read(int.from_bytes(header[:4], "big") + 4)  # data and CRC
+            if header[4:] not in (b"tEXt", b"zTXt", b"iTXt", b"eXIf"):
+                copy.write(header + rest)
+
+
 def decoded(path: Path, format_: str) -> bytes:
     """Hash and timing of every decoded frame and audio block."""
+    if format_ != "apng":
+        return _decoded(path, format_)
+    # FFmpeg 8.0 cannot decode an APNG with metadata between its frame chunks.
+    with tempfile.TemporaryDirectory() as directory:
+        stripped = Path(directory) / "frames.apng"
+        _without_text_chunks(path, stripped)
+        return _decoded(stripped, format_)
+
+
+def _decoded(path: Path, format_: str) -> bytes:
     args = ["-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", *_input(path, format_)]
     args += ["-map", "0:v?", "-map", "0:a?", "-f", "framemd5", "-"]
     return _media_digest(args, path)
