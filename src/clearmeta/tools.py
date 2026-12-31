@@ -9,6 +9,7 @@ import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import IO
 
 MIN_TIMEOUT = 60.0
 _ASSUMED_BYTES_PER_SECOND = 5_000_000
@@ -82,7 +83,7 @@ def run(
         )
 
 
-def _read_capped(stream: "tempfile._TemporaryFileWrapper[bytes]", limit: int, name: str) -> bytes:
+def _read_capped(stream: IO[bytes], limit: int, name: str) -> bytes:
     stream.seek(0)
     data = stream.read(limit + 1)
     if len(data) > limit:

@@ -38,7 +38,8 @@ def invoke(executable: Path, directory: Path, *args: str) -> bytes:
 
 def main() -> None:
     installed = Path(clearmeta.__file__).resolve()
-    assert installed.is_relative_to(Path(sys.prefix).resolve()), installed
+    # uv layers --with packages from its cache, outside sys.prefix: only rule out the checkout.
+    assert not installed.is_relative_to(Path(__file__).resolve().parents[1] / "src"), installed
     launch_name = "clearmeta.exe" if os.name == "nt" else "clearmeta"
     executable = Path(sys.executable).with_name(launch_name)
     with TemporaryDirectory(prefix="clearmeta-smoke-") as temporary:

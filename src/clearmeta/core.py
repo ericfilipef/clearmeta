@@ -4,6 +4,7 @@ import os
 import secrets
 import shutil
 import stat
+import sys
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -17,9 +18,10 @@ from clearmeta.detect import EXTENSIONS, detect
 from clearmeta.model import FileResult, Status
 from clearmeta.profiles import BUILTIN, Profile
 
-_LINK_TAGS = (
-    (stat.IO_REPARSE_TAG_SYMLINK, stat.IO_REPARSE_TAG_MOUNT_POINT) if os.name == "nt" else ()
-)
+if sys.platform == "win32":
+    _LINK_TAGS: tuple[int, ...] = (stat.IO_REPARSE_TAG_SYMLINK, stat.IO_REPARSE_TAG_MOUNT_POINT)
+else:
+    _LINK_TAGS = ()
 _SUFFIXES = {"jpeg": ".jpg", "tiff": ".tif"}
 # Errors that fail one file without stopping the batch.
 FILE_ERRORS = (
